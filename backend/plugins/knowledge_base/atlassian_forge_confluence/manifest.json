@@ -1,0 +1,12 @@
+{
+  "plugin_id": "atlassian_forge_confluence",
+  "display_name": "Atlassian Forge - Confluence",
+  "description": "Internal Confluence knowledge base plugin managed by the Atlassian Forge shared plugin.",
+  "category": "knowledge_base",
+  "status": "internal",
+  "sub_of": "atlassian_forge",
+  "capabilities": ["webhooks", "fetch_pages", "create_pages", "update_pages", "search_content"],
+  "credential_type": "forge_system_token",
+  "supports_refresh": false,
+  "connect_flow": { "type": "none" }
+}

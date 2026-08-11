@@ -1,0 +1,18 @@
+{
+  "id": "pr_context_002",
+  "bucket": "pr_context",
+  "strategy": "pr_review",
+  "input": {
+    "org_id": 1,
+    "pr_id": "demo-org/demo-repo#43",
+    "files": ["backend/services/billing/charge.py"],
+    "change_id": "chg_8a30"
+  },
+  "expectations": {
+    "must_cite_atom_ids": ["policy:pci_dss_3_2", "threat:tampering_payment"],
+    "min_precision_at_10": 0.85,
+    "max_hallucination_rate": 0.005,
+    "max_latency_ms_p95": 800
+  },
+  "tags": ["policy-citation", "threat-recall"]
+}

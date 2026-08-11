@@ -1,0 +1,28 @@
+{
+  "name": "cognitivtrust-atlassian-forge",
+  "version": "1.0.0",
+  "description": "Atlassian Forge app for CognitivTrust — provides bot-user identity for Jira + Confluence Cloud. All event processing is handled remotely by the CognitivTrust backend.",
+  "main": "src/index.js",
+  "license": "UNLICENSED",
+  "private": true,
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "lint": "forge lint",
+    "login": "forge login",
+    "register": "forge register",
+    "deploy": "forge deploy",
+    "deploy:dev": "forge deploy -e development",
+    "deploy:prod": "forge deploy -e production",
+    "tunnel": "forge tunnel",
+    "install:jira": "forge install --product jira",
+    "install:confluence": "forge install --product confluence"
+  },
+  "dependencies": {
+    "@forge/api": "^7.0.0"
+  },
+  "devDependencies": {
+    "@forge/cli": "^12.0.0"
+  }
+}

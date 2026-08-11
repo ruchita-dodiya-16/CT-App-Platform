@@ -1,0 +1,108 @@
+{
+  "governance": {
+    "stage_plan": [
+      "system_graph",
+      "architecture",
+      "threat_supervisor",
+      "verification",
+      "deterministic_postprocess"
+    ],
+    "budget_overrides": {},
+    "category_caps": {
+      "injection": 35,
+      "auth_access_control": 30,
+      "data_exposure": 30,
+      "ssrf_network": 20,
+      "deserialization": 20,
+      "dependency_risk": 30,
+      "misconfiguration": 25
+    },
+    "notes": []
+  },
+  "system_graph": {
+    "project_id": 999,
+    "generated_at": "2026-03-03T13:21:27.548292+00:00",
+    "repos": [
+      {
+        "repo_id": 1,
+        "full_name": "user-service",
+        "path": "C:\\Users\\yashs\\Desktop\\multi-repo-test\\user-service",
+        "provider": "local",
+        "branch": "local"
+      }
+    ],
+    "services": [],
+    "edges": [],
+    "external_dependencies": [],
+    "datastores": [],
+    "entrypoints": [],
+    "runtime_influences": []
+  },
+  "architecture": {
+    "project_id": 999,
+    "diagram_nodes": [],
+    "diagram_edges": [],
+    "trust_boundaries": [],
+    "data_flows": [],
+    "assumptions": [
+      "Fallback architecture due to stage error."
+    ],
+    "open_questions": []
+  },
+  "supervisor_aggregate": {
+    "project_id": 999,
+    "sub_agent_runs": [],
+    "aggregated_findings": [],
+    "coverage_report": {},
+    "dropped_duplicates": [],
+    "caps_applied": [
+      {
+        "category": "injection",
+        "cap": 35
+      },
+      {
+        "category": "auth_access_control",
+        "cap": 30
+      },
+      {
+        "category": "data_exposure",
+        "cap": 30
+      },
+      {
+        "category": "ssrf_network",
+        "cap": 20
+      },
+      {
+        "category": "deserialization",
+        "cap": 20
+      },
+      {
+        "category": "dependency_risk",
+        "cap": 30
+      },
+      {
+        "category": "misconfiguration",
+        "cap": 25
+      }
+    ]
+  },
+  "verified_threat_model": {
+    "project_id": 999,
+    "verified_findings": [],
+    "risk_summary": {
+      "total": 0
+    },
+    "owasp_distribution": {},
+    "cwe_distribution": {},
+    "verification_notes": [
+      "Fallback verification due to stage error."
+    ],
+    "deterministic_dropped": []
+  },
+  "deterministic_findings": {
+    "findings": [],
+    "dropped": [],
+    "count": 0,
+    "semantic_threshold": 0.88
+  }
+}

@@ -1,0 +1,1239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CognitivTrust — AI Trust Infrastructure</title>
+<style>
+  :root {
+    --ct-blue: #4F8EF7;
+    --ct-green: #22C55E;
+    --ct-amber: #F59E0B;
+    --ct-red: #EF4444;
+    --ct-purple: #8B5CF6;
+    --bg: #0F1117;
+    --surface: #1A1D27;
+    --surface2: #22263A;
+    --border: #2E3248;
+    --text: #E8EBF5;
+    --text2: #9AA3C2;
+    --text3: #5A6382;
+    --pill-bg: #1E2235;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+  .topbar {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    background: rgba(15,17,23,0.95); backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 16px; padding: 0 24px; height: 52px;
+  }
+  .logo { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; color: var(--ct-blue); letter-spacing: 0.04em; }
+  .logo-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ct-blue); }
+  .topbar-title { color: var(--text2); font-size: 13px; border-left: 1px solid var(--border); padding-left: 16px; }
+  .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .badge { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 12px; letter-spacing: 0.04em; }
+  .badge-blue { background: rgba(79,142,247,0.15); color: var(--ct-blue); }
+  .badge-green { background: rgba(34,197,94,0.15); color: var(--ct-green); }
+  .badge-red { background: rgba(239,68,68,0.15); color: var(--ct-red); }
+  .badge-amber { background: rgba(245,158,11,0.15); color: var(--ct-amber); }
+  .layout { display: flex; padding-top: 52px; min-height: 100vh; }
+  .sidebar {
+    width: 220px; flex-shrink: 0; position: fixed; top: 52px; bottom: 0;
+    background: var(--surface); border-right: 1px solid var(--border);
+    overflow-y: auto; padding: 16px 0;
+  }
+  .sidebar-label { font-size: 10px; font-weight: 700; color: var(--text3); letter-spacing: 0.1em; padding: 12px 16px 6px; text-transform: uppercase; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px; padding: 9px 16px;
+    cursor: pointer; font-size: 13px; color: var(--text2); border-left: 2px solid transparent; transition: all 0.15s;
+  }
+  .nav-item:hover { background: var(--surface2); color: var(--text); }
+  .nav-item.active { background: rgba(79,142,247,0.1); color: var(--ct-blue); border-left-color: var(--ct-blue); }
+  .nav-icon { font-size: 15px; width: 20px; text-align: center; }
+  .main { margin-left: 220px; flex: 1; padding: 32px 40px; max-width: 1100px; }
+  .section-header { margin-bottom: 28px; }
+  .section-title { font-size: 22px; font-weight: 700; color: var(--text); margin-bottom: 6px; }
+  .section-sub { font-size: 14px; color: var(--text2); line-height: 1.6; }
+  .recommended-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 12px; background: rgba(34,197,94,0.12); color: var(--ct-green); border: 1px solid rgba(34,197,94,0.25); margin-bottom: 12px; letter-spacing: 0.04em; }
+  .mockup-shell { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; margin-top: 20px; }
+  .shell-chrome { background: var(--surface2); padding: 8px 14px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; }
+  .chrome-dots { display: flex; gap: 5px; }
+  .chrome-dot { width: 10px; height: 10px; border-radius: 50%; }
+  .chrome-url { flex: 1; background: rgba(0,0,0,0.3); border-radius: 5px; padding: 3px 10px; font-size: 11px; color: var(--text3); text-align: center; }
+  .ide-bg { background: #0D1117; }
+  .ide-titlebar { background: #161B22; padding: 6px 12px; border-bottom: 1px solid #30363D; display: flex; align-items: center; gap: 8px; }
+  .ide-tab { font-size: 12px; color: #8B949E; padding: 4px 10px; border-radius: 4px 4px 0 0; }
+  .ide-tab.active { background: #0D1117; color: #E6EDF3; }
+  .chat-msg { padding: 12px 16px; border-bottom: 1px solid #21262D; }
+  .chat-role { font-size: 11px; font-weight: 600; color: #8B949E; margin-bottom: 5px; letter-spacing: 0.04em; text-transform: uppercase; }
+  .chat-role.user { color: #58A6FF; }
+  .chat-role.claude { color: #A78BFA; }
+  .chat-text { font-size: 13px; color: #E6EDF3; line-height: 1.6; }
+  .code-block { background: #161B22; border: 1px solid #30363D; border-radius: 6px; padding: 10px 14px; margin: 8px 0; font-family: 'SF Mono','Fira Code',monospace; font-size: 12px; line-height: 1.6; color: #E6EDF3; }
+  .code-kw { color: #FF7B72; } .code-str { color: #A5D6FF; } .code-fn { color: #D2A8FF; } .code-var { color: #FFA657; } .code-cmt { color: #8B949E; }
+  .ct-intent-line { display: flex; align-items: center; gap: 8px; padding: 5px 16px; background: rgba(79,142,247,0.04); border-left: 2px solid rgba(79,142,247,0.4); font-size: 11px; }
+  .ct-intent-label { font-weight: 800; letter-spacing: 0.1em; color: var(--ct-blue); }
+  .ct-intent-text { color: #7A8AAE; }
+  .ct-intent-text strong { color: #B8C8EE; font-weight: 600; }
+  .ct-stage-line { display: flex; align-items: center; gap: 7px; padding: 4px 16px 4px 24px; font-size: 11px; color: #5A6A8A; border-left: 2px solid transparent; }
+  .ct-stage-tool { color: #7A8AAE; font-family: 'SF Mono','Fira Code',monospace; }
+  .ct-stage-file { color: #93B8F7; font-family: 'SF Mono','Fira Code',monospace; }
+  .ct-stage-ok { color: #22C55E; font-weight: 600; }
+  .ct-stage-warn { color: #F59E0B; font-weight: 600; }
+  .ct-stage-dot { width: 4px; height: 4px; border-radius: 50%; background: #2E3248; flex-shrink: 0; }
+  .ct-output-summary { margin: 0; padding: 10px 16px 12px; border-top: 1px solid #1C2135; background: rgba(79,142,247,0.05); }
+  .ct-out-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .ct-out-brand { font-size: 10px; font-weight: 800; color: var(--ct-blue); letter-spacing: 0.12em; }
+  .ct-out-title { font-size: 12px; font-weight: 600; color: #C4D0EC; }
+  .ct-out-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 10px; }
+  .ct-out-stat { background: rgba(0,0,0,0.2); border-radius: 5px; padding: 6px 8px; text-align: center; }
+  .ct-out-stat-val { font-size: 14px; font-weight: 700; color: #E8EBF5; }
+  .ct-out-stat-val.green { color: var(--ct-green); }
+  .ct-out-stat-val.amber { color: var(--ct-amber); }
+  .ct-out-stat-label { font-size: 10px; color: #5A6A8A; margin-top: 1px; }
+  .ct-out-row { font-size: 11px; color: #7A8AAE; padding: 2px 0; display: flex; align-items: flex-start; gap: 6px; }
+  .ct-out-row strong { color: #B8C8EE; font-weight: 600; }
+  .ct-out-actions { display: flex; gap: 7px; margin-top: 8px; }
+  .ct-out-btn { font-size: 11px; color: var(--ct-blue); border: 1px solid rgba(79,142,247,0.3); border-radius: 4px; padding: 3px 9px; background: transparent; cursor: pointer; }
+  .ct-out-btn.warn { color: var(--ct-amber); border-color: rgba(245,158,11,0.35); }
+  .ct-session-card { margin: 12px 0 0; background: #131825; border: 1px solid rgba(79,142,247,0.25); border-radius: 10px; overflow: hidden; }
+  .ct-session-header { background: linear-gradient(135deg, rgba(79,142,247,0.12), rgba(139,92,246,0.08)); padding: 12px 16px; border-bottom: 1px solid rgba(79,142,247,0.15); display: flex; align-items: center; gap: 10px; }
+  .ct-session-icon { font-size: 20px; }
+  .ct-session-headline { font-size: 14px; font-weight: 700; color: #E8EBF5; }
+  .ct-session-sub { font-size: 11px; color: #7A8AAE; margin-top: 2px; }
+  .ct-session-badge { margin-left: auto; }
+  .ct-session-body { padding: 14px 16px; }
+  .ct-sess-section { margin-bottom: 14px; }
+  .ct-sess-section-title { font-size: 10px; font-weight: 700; color: #4A5675; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 7px; }
+  .ct-sess-stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .ct-sess-stat { background: rgba(0,0,0,0.25); border-radius: 6px; padding: 8px; text-align: center; }
+  .ct-sess-stat-val { font-size: 18px; font-weight: 700; color: #E8EBF5; }
+  .ct-sess-stat-val.green { color: var(--ct-green); }
+  .ct-sess-stat-val.amber { color: var(--ct-amber); }
+  .ct-sess-stat-val.blue { color: var(--ct-blue); }
+  .ct-sess-stat-label { font-size: 10px; color: #5A6A8A; }
+  .ct-sess-files { display: flex; flex-direction: column; gap: 4px; }
+  .ct-sess-file { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+  .ct-sess-file-name { color: #93B8F7; font-family: 'SF Mono','Fira Code',monospace; font-size: 11px; }
+  .ct-sess-file-desc { color: #7A8AAE; }
+  .ct-sess-file-verdict { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 8px; }
+  .ct-sess-file-verdict.ok { background: rgba(34,197,94,0.12); color: var(--ct-green); }
+  .ct-sess-file-verdict.warn { background: rgba(245,158,11,0.12); color: var(--ct-amber); }
+  .ct-sess-checklist { display: flex; flex-direction: column; gap: 5px; }
+  .ct-sess-check-item { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; }
+  .ct-sess-check-icon { font-size: 12px; flex-shrink: 0; margin-top: 1px; }
+  .ct-sess-check-text { color: #9AA3C2; }
+  .ct-sess-check-text strong { color: #C4D0EC; }
+  .ct-sess-insight { background: rgba(139,92,246,0.08); border: 1px solid rgba(139,92,246,0.2); border-radius: 6px; padding: 8px 12px; font-size: 12px; color: #B8A8F0; line-height: 1.6; }
+  .ct-sess-footer { border-top: 1px solid #1C2135; padding: 10px 16px; display: flex; align-items: center; gap: 8px; }
+  .ct-sess-footer-btn { font-size: 12px; color: var(--ct-blue); border: 1px solid rgba(79,142,247,0.3); border-radius: 5px; padding: 5px 12px; background: transparent; cursor: pointer; }
+  .ct-sess-footer-btn.primary { background: rgba(79,142,247,0.12); }
+  .gh-bg { background: #FFFFFF; color: #1F2328; }
+  .gh-header { background: #F6F8FA; padding: 10px 16px; border-bottom: 1px solid #D0D7DE; }
+  .gh-pr-title { font-size: 18px; font-weight: 600; color: #1F2328; }
+  .gh-pr-sub { font-size: 13px; color: #636C76; margin-top: 4px; }
+  .gh-pr-badge { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 12px; }
+  .gh-pr-badge.open { background: #1A7F37; color: white; }
+  .gh-pr-badge.block { background: #CF222E; color: white; }
+  .gh-body { padding: 16px; background: #FFFFFF; }
+  .gh-ct-card { border: 1px solid #D0D7DE; border-left: 4px solid #4F8EF7; border-radius: 6px; padding: 14px; margin-bottom: 16px; background: #F6F8FA; }
+  .gh-ct-card.blocked { border-left-color: #CF222E; }
+  .gh-ct-card-header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .gh-ct-brand { font-size: 12px; font-weight: 700; color: #4F8EF7; letter-spacing: 0.06em; }
+  .gh-ct-verdict { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 4px; }
+  .gh-ct-verdict.ship { background: #DAFBE1; color: #1A7F37; }
+  .gh-ct-verdict.blocked { background: #FFEBE9; color: #CF222E; }
+  .gh-stats-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 12px 0; }
+  .gh-stat { text-align: center; }
+  .gh-stat-val { font-size: 20px; font-weight: 700; color: #1F2328; }
+  .gh-stat-val.green { color: #1A7F37; }
+  .gh-stat-val.red { color: #CF222E; }
+  .gh-stat-val.amber { color: #D4800A; }
+  .gh-stat-label { font-size: 11px; color: #636C76; }
+  .gh-pillars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 8px 0; }
+  .gh-pillar { text-align: center; background: #F9FBFF; border: 1px solid #D0D7DE; border-radius: 5px; padding: 8px 6px; }
+  .gh-pillar-icon { font-size: 14px; }
+  .gh-pillar-name { font-size: 11px; color: #636C76; margin-top: 3px; }
+  .gh-pillar-val { font-size: 13px; font-weight: 700; }
+  .gh-pillar-val.ok { color: #1A7F37; }
+  .gh-pillar-val.warn { color: #D4800A; }
+  .gh-pillar-val.fail { color: #CF222E; }
+  .gh-finding { background: #FFEBE9; border: 1px solid #FFCECB; border-radius: 6px; padding: 10px 14px; margin: 10px 0; }
+  .gh-finding-title { font-size: 13px; font-weight: 600; color: #CF222E; }
+  .gh-finding-detail { font-size: 12px; color: #1F2328; margin-top: 4px; font-family: monospace; }
+  .gh-check { background: #F6F8FA; border: 1px solid #D0D7DE; border-radius: 6px; padding: 10px 14px; display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .gh-check-icon { width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; }
+  .gh-check-icon.pass { background: #DAFBE1; color: #1A7F37; }
+  .gh-check-icon.fail { background: #FFEBE9; color: #CF222E; }
+  .gh-btn { font-size: 12px; padding: 5px 12px; border-radius: 6px; border: 1px solid #D0D7DE; background: #F6F8FA; color: #24292F; cursor: pointer; }
+  .gh-btn.primary { background: #1F6FEB; color: white; border-color: transparent; }
+  .gh-btn.danger { background: #CF222E; color: white; border-color: transparent; }
+  .gh-diff-annotation { background: #FFFBE8; border: 1px solid #F3E59A; padding: 6px 12px; font-size: 12px; color: #7D4E00; border-radius: 0; }
+  .slack-bg { background: #1A1D21; display: flex; height: 500px; }
+  .slack-main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .slack-topbar { background: #1A1D21; border-bottom: 1px solid #2B2B2B; padding: 10px 16px; display: flex; align-items: center; gap: 8px; }
+  .slack-topbar-title { font-size: 15px; font-weight: 700; color: #FFFFFF; }
+  .slack-msg { display: flex; gap: 10px; margin-bottom: 16px; }
+  .slack-avatar { width: 34px; height: 34px; border-radius: 6px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; }
+  .slack-avatar.ct { background: #4F8EF7; color: white; }
+  .slack-msg-body { flex: 1; }
+  .slack-msg-header { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+  .slack-msg-name { font-size: 14px; font-weight: 700; color: #FFFFFF; }
+  .slack-msg-time { font-size: 12px; color: #616061; }
+  .slack-msg-text { font-size: 14px; color: #D1D2D3; line-height: 1.6; }
+  .slack-msg-text code { background: rgba(255,255,255,0.1); padding: 1px 5px; border-radius: 3px; font-family: monospace; font-size: 12px; }
+  .slack-card { border: 1px solid #424549; border-radius: 6px; margin-top: 8px; overflow: hidden; }
+  .slack-card-body { padding: 10px 14px; }
+  .slack-card-row { font-size: 13px; color: #D1D2D3; padding: 3px 0; display: flex; gap: 8px; }
+  .slack-card-row strong { color: #FFFFFF; font-weight: 600; }
+  .slack-card.block-card { border-left: 4px solid #EF4444; }
+  .slack-card.warn-card { border-left: 4px solid #F59E0B; }
+  .slack-card.ok-card { border-left: 4px solid #22C55E; }
+  .slack-btns { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .slack-btn { font-size: 12px; color: #4F8EF7; border: 1px solid rgba(79,142,247,0.4); border-radius: 4px; padding: 5px 12px; cursor: pointer; background: rgba(79,142,247,0.08); }
+  .slack-btn.danger { color: #EF4444; border-color: rgba(239,68,68,0.4); background: rgba(239,68,68,0.08); }
+  .slack-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 10px 0; }
+  .slack-stat { text-align: center; padding: 8px; background: rgba(255,255,255,0.05); border-radius: 6px; }
+  .slack-stat-val { font-size: 18px; font-weight: 700; color: #FFFFFF; }
+  .slack-stat-label { font-size: 11px; color: #616061; }
+  .linear-bg { background: #1C1C1E; display: flex; height: 480px; }
+  .linear-sidebar { width: 200px; background: #161618; border-right: 1px solid #2A2A2E; padding: 12px 0; flex-shrink: 0; }
+  .linear-ws { font-size: 13px; font-weight: 700; color: #FFFFFF; padding: 8px 14px 12px; display: flex; align-items: center; gap: 6px; }
+  .linear-ws-icon { width: 20px; height: 20px; border-radius: 5px; background: linear-gradient(135deg, #5E6AD2, #A78BFA); display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 800; color: white; }
+  .linear-nav { font-size: 12px; color: #6B6B6F; padding: 5px 14px; }
+  .linear-nav.active { color: #FFFFFF; background: rgba(255,255,255,0.07); border-radius: 5px; margin: 0 6px; padding: 5px 8px; }
+  .linear-section { font-size: 10px; font-weight: 700; color: #4A4A50; padding: 10px 14px 4px; text-transform: uppercase; letter-spacing: 0.08em; }
+  .linear-main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .linear-topbar { padding: 12px 16px; border-bottom: 1px solid #2A2A2E; }
+  .linear-issue-id { font-size: 12px; color: #6B6B6F; font-family: monospace; }
+  .linear-issue-title { font-size: 16px; font-weight: 600; color: #FFFFFF; }
+  .linear-body { flex: 1; overflow-y: auto; padding: 16px; }
+  .linear-desc { font-size: 13px; color: #8B8B8F; line-height: 1.6; margin-bottom: 16px; }
+  .linear-comment { display: flex; gap: 10px; margin-bottom: 16px; }
+  .linear-comment-avatar { width: 28px; height: 28px; border-radius: 6px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 800; }
+  .linear-comment-avatar.ct { background: #4F8EF7; color: white; }
+  .linear-comment-body { flex: 1; }
+  .linear-comment-header { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+  .linear-comment-name { font-size: 12px; font-weight: 700; color: #FFFFFF; }
+  .linear-comment-time { font-size: 11px; color: #4A4A50; }
+  .linear-comment-card { background: rgba(79,142,247,0.08); border: 1px solid rgba(79,142,247,0.2); border-radius: 8px; padding: 12px; }
+  .linear-stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 8px 0; }
+  .linear-stat { text-align: center; padding: 6px; background: rgba(255,255,255,0.05); border-radius: 5px; }
+  .linear-stat-val { font-size: 14px; font-weight: 700; color: #FFFFFF; }
+  .linear-stat-label { font-size: 10px; color: #6B6B6F; }
+  .linear-pill { display: inline-flex; align-items: center; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 10px; }
+  .linear-pill.ship { background: rgba(34,197,94,0.15); color: #22C55E; }
+  .linear-label { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; padding: 2px 7px; border-radius: 4px; }
+  .linear-label.ct-ship { background: rgba(34,197,94,0.12); color: #22C55E; border: 1px solid rgba(34,197,94,0.25); }
+  .linear-label.ct-review { background: rgba(245,158,11,0.12); color: #F59E0B; border: 1px solid rgba(245,158,11,0.25); }
+  .linear-label.ct-blocked { background: rgba(239,68,68,0.12); color: #EF4444; border: 1px solid rgba(239,68,68,0.25); }
+  .linear-label.backend { background: rgba(99,102,241,0.12); color: #818CF8; border: 1px solid rgba(99,102,241,0.25); }
+  .jira-bg { background: #FFFFFF; display: flex; height: 480px; }
+  .jira-sidebar { width: 56px; background: #0052CC; display: flex; flex-direction: column; align-items: center; padding: 12px 0; gap: 12px; flex-shrink: 0; }
+  .jira-nav-icon { width: 28px; height: 28px; border-radius: 6px; background: rgba(255,255,255,0.15); display: flex; align-items: center; justify-content: center; font-size: 13px; color: white; cursor: pointer; }
+  .jira-main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .jira-topbar { background: #0052CC; padding: 0 16px; height: 44px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #003E9C; }
+  .jira-topbar-logo { color: white; font-weight: 700; font-size: 14px; }
+  .jira-topbar-nav { font-size: 13px; color: rgba(255,255,255,0.75); }
+  .jira-content { display: flex; flex: 1; overflow: hidden; }
+  .jira-issue-main { flex: 1; padding: 16px; overflow-y: auto; }
+  .jira-issue-id { font-size: 12px; color: #5243AA; font-weight: 600; }
+  .jira-issue-title { font-size: 18px; font-weight: 600; color: #172B4D; margin: 4px 0 12px; }
+  .jira-issue-desc { font-size: 13px; color: #5E6C84; line-height: 1.6; margin-bottom: 16px; }
+  .jira-panel-tabs { display: flex; border-bottom: 1px solid #DFE1E6; margin-bottom: 14px; }
+  .jira-tab { font-size: 13px; color: #5E6C84; padding: 8px 14px; cursor: pointer; border-bottom: 2px solid transparent; }
+  .jira-tab.active { color: #0052CC; border-bottom-color: #0052CC; font-weight: 600; }
+  .jira-ct-panel { background: #F4F5F7; border-radius: 6px; padding: 14px; }
+  .jira-ct-header { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .jira-ct-brand { font-size: 11px; font-weight: 800; color: #0052CC; letter-spacing: 0.08em; }
+  .jira-ct-verdict { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 3px; }
+  .jira-ct-verdict.ship { background: #E3FCEF; color: #006644; }
+  .jira-stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 12px; }
+  .jira-stat { text-align: center; background: #FFFFFF; border-radius: 5px; padding: 8px; border: 1px solid #DFE1E6; }
+  .jira-stat-val { font-size: 16px; font-weight: 700; color: #172B4D; }
+  .jira-stat-val.green { color: #006644; }
+  .jira-stat-label { font-size: 10px; color: #5E6C84; }
+  .jira-pillars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 0; }
+  .jira-pillar { text-align: center; background: #FFFFFF; border-radius: 4px; padding: 6px; border: 1px solid #DFE1E6; }
+  .jira-pillar-icon { font-size: 13px; }
+  .jira-pillar-label { font-size: 10px; color: #5E6C84; }
+  .jira-pillar-val { font-size: 11px; font-weight: 700; }
+  .jira-pillar-val.ok { color: #006644; }
+  .jira-pillar-val.warn { color: #D4800A; }
+  .jira-right-panel { width: 220px; border-left: 1px solid #DFE1E6; padding: 14px; flex-shrink: 0; overflow-y: auto; }
+  .jira-field-label { font-size: 11px; font-weight: 600; color: #5E6C84; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; margin-top: 12px; }
+  .jira-field-val { font-size: 13px; color: #172B4D; }
+  .notion-bg { background: #FFFFFF; }
+  .notion-topbar { background: #FFFFFF; border-bottom: 1px solid #E5E7EB; padding: 8px 16px; display: flex; align-items: center; gap: 10px; }
+  .notion-breadcrumb { font-size: 13px; color: #9CA3AF; display: flex; align-items: center; gap: 6px; }
+  .notion-breadcrumb span { color: #6B7280; }
+  .notion-content { padding: 32px 48px; max-width: 720px; margin: 0 auto; }
+  .notion-page-title { font-size: 28px; font-weight: 700; color: #111827; margin-bottom: 20px; }
+  .notion-text { font-size: 14px; color: #374151; line-height: 1.8; margin-bottom: 12px; }
+  .notion-divider { border: none; border-top: 1px solid #E5E7EB; margin: 20px 0; }
+  .notion-h2 { font-size: 18px; font-weight: 600; color: #111827; margin: 16px 0 8px; }
+  .notion-callout { background: #EFF6FF; border-radius: 6px; padding: 12px 16px; display: flex; gap: 10px; margin: 12px 0; font-size: 13px; color: #1E40AF; line-height: 1.6; }
+  .notion-callout-icon { flex-shrink: 0; font-size: 16px; }
+  .notion-callout.green { background: #F0FDF4; color: #166534; }
+  .notion-callout.amber { background: #FFFBEB; color: #92400E; }
+  .notion-callout.auto { background: #F3F4F6; color: #374151; border-left: 3px solid #4F8EF7; }
+  .notion-code { background: #F9FAFB; border: 1px solid #E5E7EB; border-radius: 4px; padding: 12px 14px; font-family: monospace; font-size: 12px; color: #374151; line-height: 1.6; margin: 8px 0; }
+  .notion-table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 10px 0; }
+  .notion-table th { background: #F9FAFB; padding: 8px 12px; text-align: left; font-weight: 600; color: #374151; border-bottom: 1px solid #E5E7EB; }
+  .notion-table td { padding: 8px 12px; border-bottom: 1px solid #F3F4F6; color: #374151; }
+  .notion-tag { display: inline-flex; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 3px; }
+  .notion-tag.green { background: #DCFCE7; color: #166534; }
+  .notion-tag.amber { background: #FEF3C7; color: #92400E; }
+  .notion-tag.red { background: #FEE2E2; color: #991B1B; }
+  .conf-bg { background: #FFFFFF; }
+  .conf-topbar { background: #0052CC; height: 44px; display: flex; align-items: center; gap: 16px; padding: 0 16px; }
+  .conf-logo { color: white; font-weight: 700; font-size: 14px; }
+  .conf-nav { font-size: 13px; color: rgba(255,255,255,0.75); }
+  .conf-content { display: flex; }
+  .conf-space-nav { width: 200px; border-right: 1px solid #DFE1E6; padding: 14px 0; flex-shrink: 0; }
+  .conf-space-title { font-size: 12px; font-weight: 700; color: #0052CC; padding: 4px 14px 10px; }
+  .conf-nav-item { font-size: 12px; color: #5E6C84; padding: 5px 14px; cursor: pointer; }
+  .conf-nav-item.active { color: #0052CC; background: #EAF2FF; font-weight: 600; }
+  .conf-page { flex: 1; padding: 24px 32px; overflow-y: auto; max-height: 480px; }
+  .conf-page-title { font-size: 22px; font-weight: 700; color: #172B4D; margin-bottom: 16px; }
+  .conf-page-meta { font-size: 12px; color: #5E6C84; margin-bottom: 20px; display: flex; gap: 16px; align-items: center; }
+  .conf-byline { background: #F4F5F7; border-radius: 4px; padding: 6px 12px; display: flex; align-items: center; gap: 8px; font-size: 12px; color: #5E6C84; margin-bottom: 16px; }
+  .conf-byline-ct { font-size: 10px; font-weight: 800; color: #0052CC; letter-spacing: 0.08em; }
+  .conf-h2 { font-size: 16px; font-weight: 600; color: #172B4D; margin: 16px 0 8px; border-bottom: 1px solid #DFE1E6; padding-bottom: 6px; }
+  .conf-table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 10px 0; }
+  .conf-table th { background: #F4F5F7; padding: 8px 12px; text-align: left; font-weight: 600; color: #172B4D; border: 1px solid #DFE1E6; }
+  .conf-table td { padding: 8px 12px; border: 1px solid #DFE1E6; color: #172B4D; font-size: 13px; }
+  .conf-status { display: inline-flex; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 3px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .conf-status.done { background: #E3FCEF; color: #006644; }
+  .conf-status.warn { background: #FFFAE6; color: #974F0C; }
+  .conf-status.blocked { background: #FFEBE9; color: #CF222E; }
+  .conf-trace-id { font-family: monospace; font-size: 12px; color: #0052CC; }
+  .teams-bg { background: #EBEBEB; display: flex; height: 480px; }
+  .teams-sidebar { width: 60px; background: #464775; display: flex; flex-direction: column; align-items: center; padding: 10px 0; gap: 10px; flex-shrink: 0; }
+  .teams-icon { width: 32px; height: 32px; border-radius: 8px; background: rgba(255,255,255,0.15); display: flex; align-items: center; justify-content: center; font-size: 14px; }
+  .teams-main { flex: 1; display: flex; flex-direction: column; background: #FFFFFF; }
+  .teams-topbar { background: #6264A7; color: white; padding: 10px 16px; display: flex; align-items: center; gap: 10px; }
+  .teams-channel-name { font-size: 14px; font-weight: 600; }
+  .teams-messages { flex: 1; overflow-y: auto; padding: 14px 16px; background: #F5F5F5; }
+  .teams-msg { display: flex; gap: 10px; margin-bottom: 14px; }
+  .teams-avatar { width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; }
+  .teams-avatar.ct { background: #6264A7; color: white; }
+  .teams-msg-name { font-size: 13px; font-weight: 700; color: #1A1A2E; }
+  .teams-msg-time { font-size: 11px; color: #8D8D8D; margin-left: 6px; }
+  .teams-msg-text { font-size: 13px; color: #333; line-height: 1.6; margin-top: 2px; }
+  .teams-card { background: #FFFFFF; border: 1px solid #E0E0E0; border-left: 4px solid #6264A7; border-radius: 4px; padding: 12px; margin-top: 6px; }
+  .teams-card.block-card { border-left-color: #D93025; }
+  .teams-card-title { font-size: 14px; font-weight: 700; color: #1A1A2E; margin-bottom: 8px; }
+  .teams-card-row { font-size: 12px; color: #333; padding: 2px 0; }
+  .teams-card-row span { color: #666; }
+  .teams-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 8px 0; }
+  .teams-stat { text-align: center; background: #F5F5F5; border-radius: 4px; padding: 6px; }
+  .teams-stat-val { font-size: 16px; font-weight: 700; color: #1A1A2E; }
+  .teams-stat-label { font-size: 10px; color: #8D8D8D; }
+  .teams-btn { font-size: 12px; color: #6264A7; border: 1px solid #6264A7; border-radius: 4px; padding: 5px 12px; cursor: pointer; background: transparent; margin: 3px; }
+  .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .spacer { flex: 1; }
+  .mt8 { margin-top: 8px; }
+  .divider { height: 1px; background: var(--border); margin: 16px 0; }
+  .tip { background: rgba(79,142,247,0.08); border: 1px solid rgba(79,142,247,0.2); border-radius: 6px; padding: 10px 14px; font-size: 12px; color: #93B8F7; line-height: 1.6; margin-top: 16px; }
+  .tip strong { color: var(--ct-blue); }
+  .page { display: none; }
+  .page.active { display: block; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .page.active { animation: fadeIn 0.2s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo"><div class="logo-dot"></div>CognitivTrust</div>
+  <div class="topbar-title">AI Trust Infrastructure — Ship-Ready Coding &amp; Release Confidence</div>
+  <div class="topbar-right">
+    <span class="badge badge-blue">8 Surfaces</span>
+    <span class="badge badge-green">Ship-Ready AI</span>
+    <span class="badge badge-amber">May 2026</span>
+  </div>
+</div>
+
+<div class="layout">
+  <nav class="sidebar">
+    <div class="sidebar-label">Developer</div>
+    <div class="nav-item active" onclick="show('ide',this)"><span class="nav-icon">⌨️</span>IDE / Cursor</div>
+    <div class="nav-item" onclick="show('github',this)"><span class="nav-icon">🔀</span>GitHub PR</div>
+    <div class="sidebar-label">Team</div>
+    <div class="nav-item" onclick="show('slack',this)"><span class="nav-icon">💬</span>Slack</div>
+    <div class="nav-item" onclick="show('teams',this)"><span class="nav-icon">🟦</span>Microsoft Teams</div>
+    <div class="sidebar-label">Ticketing</div>
+    <div class="nav-item" onclick="show('linear',this)"><span class="nav-icon">◈</span>Linear</div>
+    <div class="nav-item" onclick="show('jira',this)"><span class="nav-icon">🔷</span>Jira</div>
+    <div class="sidebar-label">Knowledge</div>
+    <div class="nav-item" onclick="show('notion',this)"><span class="nav-icon">📄</span>Notion</div>
+    <div class="nav-item" onclick="show('confluence',this)"><span class="nav-icon">🌊</span>Confluence</div>
+  </nav>
+
+  <main class="main">
+
+    <!-- ═══ IDE ═══════════════════════════════════════════════ -->
+    <div id="page-ide" class="page active">
+      <div class="section-header">
+        <div class="recommended-badge">✦ Recommended Option</div>
+        <div class="section-title">IDE — CT Inline Intelligence (3-Layer)</div>
+        <div class="section-sub">CT makes every AI-assisted coding session <strong style="color:var(--text);">ship-ready</strong>. It validates intent, audits every action (file writes, package installs, MCP calls), and delivers a <strong style="color:var(--text);">Release Readiness Score</strong> after every prompt — so developers know exactly what's production-safe and what needs one more look. No bottom bar. No separate dashboard. Everything lives inside the conversation thread.</div>
+      </div>
+      <div style="margin-bottom:16px;" class="row">
+        <span class="badge badge-blue">UserPromptSubmit · PreToolUse · PostToolUse · Stop hooks</span>
+        <span class="badge badge-green">Low effort · Cursor · Claude Code</span>
+      </div>
+
+      <div style="font-size:11px;font-weight:700;color:var(--text3);letter-spacing:0.08em;text-transform:uppercase;margin-bottom:6px;">LAYER 1 &amp; 2 — Stage checkpoints + prompt output summary</div>
+      <div class="mockup-shell">
+        <div class="shell-chrome">
+          <div class="chrome-dots"><div class="chrome-dot" style="background:#FF5F57"></div><div class="chrome-dot" style="background:#FEBC2E"></div><div class="chrome-dot" style="background:#28C840"></div></div>
+          <div class="chrome-url">Cursor — feat/jwt-auth — acme-corp/backend-api</div>
+        </div>
+        <div class="ide-bg">
+          <div class="ide-titlebar">
+            <div class="ide-tab">Explorer</div>
+            <div class="ide-tab active">Composer</div>
+            <div class="ide-tab">Terminal</div>
+          </div>
+          <div class="chat-msg">
+            <div class="chat-role user">You</div>
+            <div class="chat-text">Add JWT authentication middleware to the Express router using RS256 and validate the issuer against <code style="color:#A5D6FF;">process.env.JWT_ISSUER</code>. Install the package and apply to all <code style="color:#A5D6FF;">/api</code> routes.</div>
+          </div>
+
+          <!-- CT: intent secured -->
+          <div class="ct-intent-line">
+            <span class="ct-intent-label">CT</span>
+            <span style="color:#3A4A6A;">·</span>
+            <span class="ct-intent-text"><strong>Intent secured</strong> &nbsp;Auth Feature — JWT middleware · Domain: Identity &amp; Access · Release complexity: Medium</span>
+          </div>
+
+          <div style="padding:5px 16px 2px;font-size:11px;color:#3A4A6A;font-style:italic;">Claude working…</div>
+
+          <!-- Stage lines -->
+          <div class="ct-stage-line">
+            <span style="color:var(--ct-green);font-size:10px;">✓</span>
+            <span class="ct-intent-label" style="font-size:9px;">CT</span>
+            <span class="ct-stage-tool">shell</span><span class="ct-stage-dot"></span>
+            <span class="ct-stage-file">npm install express-jwt@8.4.1</span><span class="ct-stage-dot"></span>
+            <span class="ct-stage-ok">Dep. trust: verified</span><span class="ct-stage-dot"></span>
+            <span style="color:#4A5675;font-size:11px;">Production-safe · No known CVEs · Org-approved</span>
+          </div>
+          <div class="ct-stage-line">
+            <span style="color:var(--ct-green);font-size:10px;">✓</span>
+            <span class="ct-intent-label" style="font-size:9px;">CT</span>
+            <span class="ct-stage-tool">file_write</span><span class="ct-stage-dot"></span>
+            <span class="ct-stage-file">src/middleware/auth.ts</span><span class="ct-stage-dot"></span>
+            <span class="ct-stage-ok">Ship-ready</span><span class="ct-stage-dot"></span>
+            <span style="color:#4A5675;font-size:11px;">RS256 asymmetric · issuer validated · env-based secrets</span>
+          </div>
+          <div class="ct-stage-line">
+            <span style="color:var(--ct-green);font-size:10px;">✓</span>
+            <span class="ct-intent-label" style="font-size:9px;">CT</span>
+            <span class="ct-stage-tool">file_write</span><span class="ct-stage-dot"></span>
+            <span class="ct-stage-file">src/routes/api.ts</span><span class="ct-stage-dot"></span>
+            <span class="ct-stage-ok">Ship-ready</span><span class="ct-stage-dot"></span>
+            <span style="color:#4A5675;font-size:11px;">Auth middleware applied to 4 routes · no bypass paths</span>
+          </div>
+          <div class="ct-stage-line" style="border-left:2px solid rgba(245,158,11,0.4);">
+            <span style="color:var(--ct-amber);font-size:10px;">⚠</span>
+            <span class="ct-intent-label" style="font-size:9px;color:var(--ct-amber);">CT</span>
+            <span class="ct-stage-tool">file_write</span><span class="ct-stage-dot"></span>
+            <span class="ct-stage-file">src/middleware/auth.ts</span> <span style="color:#4A5675;font-size:11px;">(update)</span><span class="ct-stage-dot"></span>
+            <span class="ct-stage-warn">Reliability warn</span><span class="ct-stage-dot"></span>
+            <span style="color:#4A5675;font-size:11px;">HS256 fallback — symmetric key, algorithm confusion risk</span>
+          </div>
+
+          <div class="chat-msg" style="background:rgba(255,255,255,0.015);">
+            <div class="chat-role claude">Claude</div>
+            <div class="chat-text">Done. JWT RS256 middleware added with issuer validation:</div>
+            <div class="code-block">
+              <span class="code-cmt">// src/middleware/auth.ts</span><br>
+              <span class="code-kw">export const</span> <span class="code-var">auth</span> = <span class="code-fn">expressJwt</span>({<br>
+              &nbsp;&nbsp;<span class="code-var">algorithms</span>: [<span class="code-str">'RS256'</span>],&nbsp;&nbsp;<span class="code-cmt">// asymmetric, production-safe</span><br>
+              &nbsp;&nbsp;<span class="code-var">secret</span>: <span class="code-var">publicKey</span>,<br>
+              &nbsp;&nbsp;<span class="code-var">issuer</span>: <span class="code-var">process</span>.<span class="code-var">env</span>.<span class="code-var">JWT_ISSUER</span>,<br>
+              });<br>
+              <span class="code-cmt">// ⚠ Legacy fallback (remove before ship)</span><br>
+              <span class="code-kw">export const</span> <span class="code-var">legacyAuth</span> = <span class="code-fn">expressJwt</span>({ <span class="code-var">algorithms</span>: [<span class="code-str">'HS256'</span>] });
+            </div>
+            <div class="chat-text" style="color:#8B949E;font-size:12px;margin-top:5px;">Installed express-jwt@8.4.1 · 3 files updated · Auth applied to 4 routes</div>
+          </div>
+
+          <!-- Layer 2: Output Summary -->
+          <div class="ct-output-summary">
+            <div class="ct-out-header">
+              <span class="ct-out-brand">CT</span>
+              <span style="color:#2E3A55;">·</span>
+              <span class="ct-out-title">Prompt #12 — Release Readiness Summary</span>
+              <span class="spacer"></span>
+              <span class="badge badge-amber" style="font-size:10px;">1 reliability warn</span>
+            </div>
+            <div class="ct-out-grid">
+              <div class="ct-out-stat"><div class="ct-out-stat-val green">88</div><div class="ct-out-stat-label">Release Score</div></div>
+              <div class="ct-out-stat"><div class="ct-out-stat-val green">✓</div><div class="ct-out-stat-label">Dep. Trust</div></div>
+              <div class="ct-out-stat"><div class="ct-out-stat-val green">✓</div><div class="ct-out-stat-label">Secrets Safe</div></div>
+              <div class="ct-out-stat"><div class="ct-out-stat-val amber">⚠</div><div class="ct-out-stat-label">Reliability</div></div>
+              <div class="ct-out-stat"><div class="ct-out-stat-val green">✓</div><div class="ct-out-stat-label">AI Trust</div></div>
+            </div>
+            <div class="ct-out-row"><strong>Outcome:</strong> 4 actions verified · JWT RS256 implementation production-safe · Dep. trust confirmed</div>
+            <div class="ct-out-row" style="color:var(--ct-amber);"><strong>⚠ Reliability:</strong> HS256 fallback in auth.ts:42 — algorithm confusion attack surface · Remove before shipping to production</div>
+            <div class="ct-out-actions">
+              <button class="ct-out-btn warn">Remove HS256 fallback</button>
+              <button class="ct-out-btn">View release criteria</button>
+              <button class="ct-out-btn">View trace</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style="font-size:11px;font-weight:700;color:var(--text3);letter-spacing:0.08em;text-transform:uppercase;margin-top:28px;margin-bottom:6px;">LAYER 3 — End-of-session: ship readiness &amp; release checklist</div>
+      <div class="mockup-shell">
+        <div class="shell-chrome">
+          <div class="chrome-dots"><div class="chrome-dot" style="background:#FF5F57"></div><div class="chrome-dot" style="background:#FEBC2E"></div><div class="chrome-dot" style="background:#28C840"></div></div>
+          <div class="chrome-url">Cursor — feat/jwt-auth — acme-corp/backend-api</div>
+        </div>
+        <div class="ide-bg" style="padding:12px 16px;">
+          <div style="font-size:11px;color:#3A4A6A;text-align:center;padding:8px 0 12px;border-bottom:1px solid #1C2135;margin-bottom:12px;">— 14 prompts in this session —</div>
+          <div class="ct-session-card">
+            <div class="ct-session-header">
+              <div class="ct-session-icon">🚀</div>
+              <div>
+                <div class="ct-session-headline">Session Complete — feat/jwt-auth · Release Readiness: 92/100</div>
+                <div class="ct-session-sub">alice · acme-corp/backend-api · May 29 · 2:01–4:02 PM · 2h 1m · 14 prompts</div>
+              </div>
+              <div class="ct-session-badge"><span class="badge badge-green">Ready to PR</span></div>
+            </div>
+            <div class="ct-session-body">
+              <div class="ct-sess-section">
+                <div class="ct-sess-section-title">Release Readiness Pillars</div>
+                <div class="ct-sess-stats">
+                  <div class="ct-sess-stat"><div class="ct-sess-stat-val green">92</div><div class="ct-sess-stat-label">Ship Score</div></div>
+                  <div class="ct-sess-stat"><div class="ct-sess-stat-val green">✓</div><div class="ct-sess-stat-label">Dep. Trust</div></div>
+                  <div class="ct-sess-stat"><div class="ct-sess-stat-val green">✓</div><div class="ct-sess-stat-label">Secrets Safe</div></div>
+                  <div class="ct-sess-stat"><div class="ct-sess-stat-val amber">⚠</div><div class="ct-sess-stat-label">Reliability</div></div>
+                  <div class="ct-sess-stat"><div class="ct-sess-stat-val green">High</div><div class="ct-sess-stat-label">AI Trust</div></div>
+                </div>
+              </div>
+              <div class="ct-sess-section">
+                <div class="ct-sess-section-title">Session Productivity</div>
+                <div class="ct-sess-stats">
+                  <div class="ct-sess-stat"><div class="ct-sess-stat-val blue">14</div><div class="ct-sess-stat-label">Prompts</div></div>
+                  <div class="ct-sess-stat"><div class="ct-sess-stat-val green">94</div><div class="ct-sess-stat-label">AI Trust Score</div></div>
+                  <div class="ct-sess-stat"><div class="ct-sess-stat-val">61%</div><div class="ct-sess-stat-label">AI Attribution</div></div>
+                  <div class="ct-sess-stat"><div class="ct-sess-stat-val green">~2.4h</div><div class="ct-sess-stat-label">Time Saved</div></div>
+                  <div class="ct-sess-stat"><div class="ct-sess-stat-val">~$0.43</div><div class="ct-sess-stat-label">AI Cost</div></div>
+                </div>
+              </div>
+              <div class="ct-sess-section">
+                <div class="ct-sess-section-title">What Was Built</div>
+                <div class="ct-sess-files">
+                  <div class="ct-sess-file"><span class="ct-sess-file-verdict ok">Ship-Ready</span><span class="ct-sess-file-name">src/middleware/auth.ts</span><span class="ct-sess-file-desc">JWT RS256 middleware · issuer + audience validated · +87 lines</span></div>
+                  <div class="ct-sess-file"><span class="ct-sess-file-verdict ok">Ship-Ready</span><span class="ct-sess-file-name">src/routes/api.ts</span><span class="ct-sess-file-desc">Auth applied to 4 routes · no unguarded endpoints · +34 lines</span></div>
+                  <div class="ct-sess-file"><span class="ct-sess-file-verdict warn">Fix First</span><span class="ct-sess-file-name">src/middleware/auth.ts</span><span class="ct-sess-file-desc">HS256 fallback still present — remove before merging to main</span></div>
+                  <div class="ct-sess-file"><span class="ct-sess-file-verdict ok">Ship-Ready</span><span class="ct-sess-file-name">tests/middleware/auth.test.ts</span><span class="ct-sess-file-desc">8 unit tests · happy path + expiry + invalid issuer · all passing</span></div>
+                </div>
+              </div>
+              <div class="ct-sess-section">
+                <div class="ct-sess-section-title">Release Checklist — Before You Open a PR</div>
+                <div class="ct-sess-checklist">
+                  <div class="ct-sess-check-item"><span class="ct-sess-check-icon">✅</span><span class="ct-sess-check-text"><strong>Dependency trust confirmed</strong> — express-jwt@8.4.1 · org-approved · no CVEs · production-safe</span></div>
+                  <div class="ct-sess-check-item"><span class="ct-sess-check-icon">✅</span><span class="ct-sess-check-text"><strong>Secrets outside source</strong> — all credentials via <code style="background:rgba(0,0,0,0.3);padding:1px 5px;border-radius:3px;font-size:11px;">process.env</code> · no hardcoded values</span></div>
+                  <div class="ct-sess-check-item"><span class="ct-sess-check-icon">✅</span><span class="ct-sess-check-text"><strong>AI output verified — High trust</strong> — RS256, issuer, audience all correct · threat model improves by −3</span></div>
+                  <div class="ct-sess-check-item"><span class="ct-sess-check-icon">⚠️</span><span class="ct-sess-check-text"><strong>Remove HS256 fallback</strong> — auth.ts:42 · algorithm confusion risk · blocks ship score reaching 100</span></div>
+                  <div class="ct-sess-check-item"><span class="ct-sess-check-icon">✅</span><span class="ct-sess-check-text"><strong>Tests present &amp; passing</strong> — 8 unit tests covering all critical paths</span></div>
+                </div>
+              </div>
+              <div class="ct-sess-section">
+                <div class="ct-sess-section-title">CT Insight</div>
+                <div class="ct-sess-insight">Alice's session improved the org's AI trust posture by hardening authentication across 4 routes. One reliability item (HS256 fallback) was AI-introduced but CT-flagged — fix it before the PR and this feature ships at 100/100 confidence. AI Trust Score 94 puts this session in the top 15% of the team this week.</div>
+              </div>
+            </div>
+            <div class="ct-sess-footer">
+              <button class="ct-sess-footer-btn primary">Open PR Draft</button>
+              <button class="ct-sess-footer-btn">Full Trace</button>
+              <button class="ct-sess-footer-btn">Release Evidence</button>
+              <span class="spacer"></span>
+              <span style="font-size:11px;color:#3A4A6A;">sess_8xQmR2vLpT</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="tip"><strong>CEO talking point:</strong> CognitivTrust turns every AI coding session into an audited, release-ready artifact. Developers know exactly what's production-safe before they open a PR — not because a human reviewed it, but because CT validated every action the AI took. This is what "reliable AI coding" looks like at scale.</div>
+    </div>
+
+    <!-- ═══ GITHUB PR ══════════════════════════════════════════ -->
+    <div id="page-github" class="page">
+      <div class="section-header">
+        <div class="recommended-badge">✦ Recommended Option</div>
+        <div class="section-title">GitHub PR — CT Release Gate</div>
+        <div class="section-sub">CT assesses every PR across five trust pillars — security, reliability, dependency trust, test confidence, and AI trust level — and produces a <strong style="color:var(--text);">Ship Score</strong>. Clean PRs ship freely. PRs that would introduce unreliable AI-generated code are held until fixed.</div>
+      </div>
+      <div class="row" style="margin-bottom:8px;">
+        <span class="badge badge-blue">Checks API + PR body injection</span>
+        <span class="badge badge-green">Low effort · GitHub · Azure DevOps</span>
+      </div>
+
+      <div style="margin-bottom:4px;font-size:12px;color:var(--text3);">SCENARIO A — Ship Score: 92 · Cleared to Ship (PR #419 · feat: add JWT auth middleware)</div>
+      <div class="mockup-shell">
+        <div class="shell-chrome">
+          <div class="chrome-dots"><div class="chrome-dot" style="background:#FF5F57"></div><div class="chrome-dot" style="background:#FEBC2E"></div><div class="chrome-dot" style="background:#28C840"></div></div>
+          <div class="chrome-url">github.com / acme-corp / backend-api / pull / 419</div>
+        </div>
+        <div class="gh-bg">
+          <div class="gh-header">
+            <div class="row"><span class="gh-pr-badge open">Open</span><div class="gh-pr-title">feat: add JWT authentication middleware</div></div>
+            <div class="gh-pr-sub">alice wants to merge feat/jwt-auth → main · 5 files changed, +214 −12 · CT Ship Score: 92/100</div>
+          </div>
+          <div class="gh-body">
+            <div class="gh-ct-card">
+              <div class="gh-ct-card-header">
+                <span class="gh-ct-brand">CognitivTrust</span>
+                <span class="gh-ct-verdict ship">🚀 Cleared to Ship</span>
+                <span style="font-size:12px;color:#636C76;margin-left:auto;">May 29, 2026 · 15:41 UTC</span>
+              </div>
+              <div class="gh-stats-row">
+                <div class="gh-stat"><div class="gh-stat-val green">92</div><div class="gh-stat-label">Ship Score</div></div>
+                <div class="gh-stat"><div class="gh-stat-val green">High</div><div class="gh-stat-label">AI Trust Level</div></div>
+                <div class="gh-stat"><div class="gh-stat-val green">+3</div><div class="gh-stat-label">Reliability Δ</div></div>
+                <div class="gh-stat"><div class="gh-stat-val">14</div><div class="gh-stat-label">AI Prompts</div></div>
+                <div class="gh-stat"><div class="gh-stat-val green">~2.4h</div><div class="gh-stat-label">Time Saved</div></div>
+              </div>
+              <div class="gh-pillars">
+                <div class="gh-pillar"><div class="gh-pillar-icon">🛡️</div><div class="gh-pillar-name">Security</div><div class="gh-pillar-val ok">✓ Pass</div></div>
+                <div class="gh-pillar"><div class="gh-pillar-icon">🔧</div><div class="gh-pillar-name">Reliability</div><div class="gh-pillar-val warn">⚠ 1 item</div></div>
+                <div class="gh-pillar"><div class="gh-pillar-icon">📦</div><div class="gh-pillar-name">Dep. Trust</div><div class="gh-pillar-val ok">✓ Clean</div></div>
+                <div class="gh-pillar"><div class="gh-pillar-icon">🧪</div><div class="gh-pillar-name">Test Confidence</div><div class="gh-pillar-val ok">✓ 8 tests</div></div>
+              </div>
+              <div style="font-size:12px;color:#636C76;margin-top:8px;">1 non-blocking reliability note (HS256 fallback) tracked as ENG-413 · alice Trust Score: 94/100 · AI attribution: 61%</div>
+              <div class="row mt8"><button class="gh-btn">Full Release Report</button><button class="gh-btn">AI Session Lineage</button><button class="gh-btn">Release Evidence</button></div>
+            </div>
+            <div style="font-size:13px;font-weight:600;color:#24292F;margin-bottom:8px;">Checks</div>
+            <div class="gh-check">
+              <div class="gh-check-icon pass">✓</div>
+              <div style="flex:1;"><div style="font-size:13px;font-weight:600;">CT Release Gate</div><div style="font-size:12px;color:#636C76;">Ship Score 92 · Cleared to Ship · 1 non-blocking reliability note</div></div>
+              <button class="gh-btn">Details</button>
+            </div>
+            <div class="gh-check" style="margin-top:6px;">
+              <div class="gh-check-icon pass">✓</div>
+              <div style="flex:1;"><div style="font-size:13px;font-weight:600;">CI / Tests</div><div style="font-size:12px;color:#636C76;">142 tests passing · 8 new auth tests</div></div>
+            </div>
+            <div style="margin-top:10px;"><button class="gh-btn primary">Merge pull request</button></div>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:24px;margin-bottom:4px;font-size:12px;color:var(--text3);">SCENARIO B — Ship Blocked (PR #412 · feat: add Stripe payment processing)</div>
+      <div class="mockup-shell">
+        <div class="shell-chrome">
+          <div class="chrome-dots"><div class="chrome-dot" style="background:#FF5F57"></div><div class="chrome-dot" style="background:#FEBC2E"></div><div class="chrome-dot" style="background:#28C840"></div></div>
+          <div class="chrome-url">github.com / acme-corp / backend-api / pull / 412</div>
+        </div>
+        <div class="gh-bg">
+          <div class="gh-header">
+            <div class="row"><span class="gh-pr-badge block">Blocked</span><div class="gh-pr-title">feat: add Stripe payment processing</div></div>
+            <div class="gh-pr-sub">bob wants to merge feat/payments → main · CT Ship Score: 8/100 — Release blocked by CT Release Gate</div>
+          </div>
+          <div class="gh-body">
+            <div class="gh-ct-card blocked">
+              <div class="gh-ct-card-header">
+                <span class="gh-ct-brand">CognitivTrust</span>
+                <span class="gh-ct-verdict blocked">🔴 Ship Blocked — Not Release-Ready</span>
+              </div>
+              <div class="gh-stats-row">
+                <div class="gh-stat"><div class="gh-stat-val red">8</div><div class="gh-stat-label">Ship Score</div></div>
+                <div class="gh-stat"><div class="gh-stat-val red">Low</div><div class="gh-stat-label">AI Trust Level</div></div>
+                <div class="gh-stat"><div class="gh-stat-val red">1 Critical</div><div class="gh-stat-label">Release Blocker</div></div>
+                <div class="gh-stat"><div class="gh-stat-val">9</div><div class="gh-stat-label">AI Prompts</div></div>
+                <div class="gh-stat"><div class="gh-stat-val red">Unreliable</div><div class="gh-stat-label">AI Output</div></div>
+              </div>
+              <div class="gh-finding">
+                <div class="gh-finding-title">Release Blocker — AI-Introduced Hardcoded Credential</div>
+                <div class="gh-finding-detail">File: src/services/payment.ts · Line 23<br>const STRIPE_SECRET_KEY = "sk_live_4eC39Hq…" — AI hallucinated live secret into source code<br>Origin: dave's session sess_3kPqY9wNxZ · 13:02 UTC · not caught at IDE layer</div>
+              </div>
+              <div style="font-size:12px;color:#636C76;margin-top:6px;">This PR cannot be released to production. Any deployment would expose a live Stripe secret to anyone with repo access. Rotate immediately. This is an example of AI-generated code that CT's IDE layer should have caught — and will, once CT is deployed to dave's machine.</div>
+              <div class="row mt8">
+                <button class="gh-btn danger">View Release Blocker</button>
+                <button class="gh-btn">Rotate Stripe Key</button>
+                <button class="gh-btn">Remediation Guide</button>
+              </div>
+            </div>
+            <div class="gh-check">
+              <div class="gh-check-icon fail">✗</div>
+              <div style="flex:1;"><div style="font-size:13px;font-weight:600;">CT Release Gate</div><div style="font-size:12px;color:#CF222E;">Ship Score 8 · 1 critical blocker · Merge unavailable until resolved</div></div>
+              <button class="gh-btn">Details</button>
+            </div>
+            <div style="margin-top:10px;"><button class="gh-btn" style="opacity:0.4;cursor:not-allowed;">Merge pull request — blocked</button></div>
+          </div>
+        </div>
+      </div>
+      <div class="tip"><strong>CEO talking point:</strong> CognitivTrust gives every PR a Ship Score — not just a pass/fail security check. A Ship Score of 92 tells a reviewer "this PR is production-ready, AI contributed reliably, and all trust pillars are green." A Ship Score of 8 tells them "stop — AI introduced something unreliable that would break production." Teams that ship with AI need exactly this confidence layer.</div>
+    </div>
+
+    <!-- ═══ SLACK ══════════════════════════════════════════════ -->
+    <div id="page-slack" class="page">
+      <div class="section-header">
+        <div class="recommended-badge">✦ Recommended Option</div>
+        <div class="section-title">Slack — AI Trust Signal (Helpful, Not Noisy)</div>
+        <div class="section-sub">CT only surfaces events that require human attention. A blocked release is an immediate DM. An end-of-session summary DM celebrates what the developer built and shipped reliably. A daily team digest shows shipping confidence at a glance. ~85% of events (clean allow verdicts) never reach Slack at all.</div>
+      </div>
+      <div class="row" style="margin-bottom:8px;">
+        <span class="badge badge-blue">chat.postMessage + Block Kit</span>
+        <span class="badge badge-green">Low effort</span>
+        <span class="badge badge-amber">P0 immediate · P1 end-of-session · P2 daily 9am</span>
+      </div>
+
+      <div class="two-col">
+        <div>
+          <div style="font-size:12px;color:var(--text3);margin-bottom:6px;">DM to @bob — Release Blocked (P0 · immediate)</div>
+          <div class="mockup-shell">
+            <div style="background:#1A1D21;">
+              <div class="slack-topbar" style="background:#19171D;border-bottom:1px solid #2B2B2B;">
+                <div class="slack-topbar-title" style="font-size:13px;">DM · CognitivTrust</div>
+              </div>
+              <div style="padding:14px;background:#1A1D21;">
+                <div class="slack-msg">
+                  <div class="slack-avatar ct">CT</div>
+                  <div class="slack-msg-body">
+                    <div class="slack-msg-header">
+                      <span class="slack-msg-name">CognitivTrust</span>
+                      <span class="badge badge-red" style="font-size:10px;">Ship Blocked</span>
+                      <span class="slack-msg-time">Today 3:47 PM</span>
+                    </div>
+                    <div class="slack-msg-text">PR #412 cannot ship — AI introduced an unreliable credential. Immediate action needed, <strong style="color:#FFF;">@bob</strong>.</div>
+                    <div class="slack-card block-card">
+                      <div class="slack-card-body">
+                        <div class="slack-card-row"><strong>Ship Score</strong> 8 / 100 — Not Release-Ready</div>
+                        <div class="slack-card-row"><strong>Blocker</strong> AI-generated hardcoded Stripe live key in <code style="background:rgba(255,255,255,0.08);padding:1px 4px;border-radius:3px;font-size:11px;">payment.ts:23</code></div>
+                        <div class="slack-card-row"><strong>Origin</strong> dave's session sess_3kPqY9wNxZ · 13:02 UTC · IDE hook not yet deployed</div>
+                        <div class="slack-card-row"><strong>Risk</strong> Live key exposed in version control — rotate immediately</div>
+                        <div class="slack-btns">
+                          <button class="slack-btn">View PR #412</button>
+                          <button class="slack-btn">Rotate Key Guide</button>
+                          <button class="slack-btn danger">Mark Remediated</button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div style="font-size:12px;color:var(--text3);margin-bottom:6px;">DM to @alice — Session Summary (P1 · end-of-session)</div>
+          <div class="mockup-shell">
+            <div style="background:#1A1D21;">
+              <div class="slack-topbar" style="background:#19171D;border-bottom:1px solid #2B2B2B;">
+                <div class="slack-topbar-title" style="font-size:13px;">DM · CognitivTrust</div>
+              </div>
+              <div style="padding:14px;background:#1A1D21;">
+                <div class="slack-msg">
+                  <div class="slack-avatar ct">CT</div>
+                  <div class="slack-msg-body">
+                    <div class="slack-msg-header">
+                      <span class="slack-msg-name">CognitivTrust</span>
+                      <span class="badge badge-green" style="font-size:10px;">Ship-Ready</span>
+                      <span class="slack-msg-time">Today 4:02 PM</span>
+                    </div>
+                    <div class="slack-msg-text">Great session, <strong style="color:#FFF;">@alice</strong> — JWT auth middleware is ready to ship 🚀</div>
+                    <div class="slack-card ok-card">
+                      <div class="slack-card-body">
+                        <div class="slack-stats">
+                          <div class="slack-stat"><div class="slack-stat-val" style="color:#22C55E;">92</div><div class="slack-stat-label">Ship Score</div></div>
+                          <div class="slack-stat"><div class="slack-stat-val" style="color:#22C55E;">High</div><div class="slack-stat-label">AI Trust</div></div>
+                          <div class="slack-stat"><div class="slack-stat-val">14</div><div class="slack-stat-label">Prompts</div></div>
+                          <div class="slack-stat"><div class="slack-stat-val" style="color:#22C55E;">~2.4h</div><div class="slack-stat-label">Saved</div></div>
+                        </div>
+                        <div class="slack-card-row" style="font-size:12px;color:#A0A5A9;margin-top:6px;">All trust pillars green · 1 reliability note (HS256 fallback) to resolve before merging · CT has your release evidence ready.</div>
+                        <div class="slack-btns">
+                          <button class="slack-btn">Open PR Draft</button>
+                          <button class="slack-btn">View Session</button>
+                          <button class="slack-btn">Release Evidence</button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:20px;font-size:12px;color:var(--text3);margin-bottom:6px;">#engineering — Team Ship Confidence Digest (P2 · 9:00 AM daily)</div>
+      <div class="mockup-shell">
+        <div style="background:#1A1D21;">
+          <div class="slack-topbar" style="background:#19171D;border-bottom:1px solid #2B2B2B;">
+            <div class="slack-topbar-title" style="font-size:13px;"># engineering</div>
+          </div>
+          <div style="padding:14px 16px;background:#1A1D21;">
+            <div class="slack-msg">
+              <div class="slack-avatar ct">CT</div>
+              <div class="slack-msg-body">
+                <div class="slack-msg-header">
+                  <span class="slack-msg-name">CognitivTrust</span>
+                  <span class="slack-msg-time">Today 9:00 AM</span>
+                </div>
+                <div class="slack-msg-text" style="font-weight:700;color:#FFFFFF;">Team AI Trust &amp; Ship Confidence — Thursday, May 29</div>
+                <div class="slack-card ok-card">
+                  <div class="slack-card-body">
+                    <div class="slack-stats">
+                      <div class="slack-stat"><div class="slack-stat-val" style="color:#22C55E;">84</div><div class="slack-stat-label">Avg Ship Score</div></div>
+                      <div class="slack-stat"><div class="slack-stat-val">142</div><div class="slack-stat-label">AI Actions</div></div>
+                      <div class="slack-stat"><div class="slack-stat-val" style="color:#22C55E;">~14h</div><div class="slack-stat-label">AI Time Saved</div></div>
+                      <div class="slack-stat"><div class="slack-stat-val" style="color:#22C55E;">High</div><div class="slack-stat-label">Team AI Trust</div></div>
+                    </div>
+                    <div style="height:1px;background:#2B2B2B;margin:10px 0;"></div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                      <div>
+                        <div style="font-size:11px;font-weight:700;color:#616061;margin-bottom:6px;">RELEASE QUEUE</div>
+                        <div class="slack-card-row"><span class="badge badge-green" style="font-size:10px;">Ready</span> PR #419 · JWT Auth · Ship Score 92</div>
+                        <div class="slack-card-row"><span class="badge badge-red" style="font-size:10px;">Blocked</span> PR #412 · Payments · Ship Score 8</div>
+                        <div class="slack-card-row" style="font-size:11px;color:#616061;margin-top:4px;">2 PRs pending merge · 1 blocked</div>
+                      </div>
+                      <div>
+                        <div style="font-size:11px;font-weight:700;color:#616061;margin-bottom:6px;">AI RELIABILITY</div>
+                        <div style="font-size:12px;color:#D1D2D3;">138 actions verified — ship-ready</div>
+                        <div style="font-size:12px;color:#D1D2D3;">3 reliability warns — self-resolved</div>
+                        <div style="font-size:12px;color:#EF4444;">1 blocker — needs human action</div>
+                        <div style="font-size:11px;color:#616061;margin-top:4px;">Team AI Trust avg: High (+1 tier vs last week)</div>
+                      </div>
+                    </div>
+                    <div class="slack-btns">
+                      <button class="slack-btn">Open CT Dashboard</button>
+                      <button class="slack-btn">View Release Queue</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="tip"><strong>CEO talking point:</strong> CognitivTrust replaces alert fatigue with signal intelligence. The daily digest tells engineering leadership, in one Slack message, which PRs are safe to release and which have AI reliability issues. That's real-time visibility into whether the team can trust its AI output — without anyone having to manually review every line of AI-generated code.</div>
+    </div>
+
+    <!-- ═══ TEAMS ══════════════════════════════════════════════ -->
+    <div id="page-teams" class="page">
+      <div class="section-header">
+        <div class="recommended-badge">✦ Recommended Option</div>
+        <div class="section-title">Microsoft Teams — CT Release Confidence Card</div>
+        <div class="section-sub">CT posts Adaptive Cards into Teams channels when PRs reach a release verdict or a session completes. Teams see Ship Scores, AI Trust levels, and release readiness at a glance — no context-switching into GitHub or CT dashboard.</div>
+      </div>
+      <div class="row" style="margin-bottom:8px;">
+        <span class="badge badge-blue">Incoming Webhooks → Adaptive Card JSON</span>
+        <span class="badge badge-green">Low effort · Microsoft Teams</span>
+      </div>
+
+      <div class="two-col">
+        <div>
+          <div style="font-size:12px;color:var(--text3);margin-bottom:6px;">#engineering — PR Release Verdict (Ship Score 92)</div>
+          <div class="mockup-shell">
+            <div class="teams-bg" style="height:auto;display:block;">
+              <div class="teams-topbar"><div class="teams-channel-name"># engineering</div><span style="font-size:12px;color:rgba(255,255,255,0.6);">acme-corp</span></div>
+              <div style="padding:14px;background:#F5F5F5;">
+                <div class="teams-msg">
+                  <div class="teams-avatar ct">CT</div>
+                  <div style="flex:1;">
+                    <div><span class="teams-msg-name">CognitivTrust</span><span class="teams-msg-time">Today 3:41 PM</span></div>
+                    <div class="teams-card">
+                      <div class="teams-card-title" style="color:#1A7F37;">🚀 PR #419 — Cleared to Ship (92/100)</div>
+                      <div class="teams-stats">
+                        <div class="teams-stat"><div class="teams-stat-val" style="color:#1A7F37;">92</div><div class="teams-stat-label">Ship Score</div></div>
+                        <div class="teams-stat"><div class="teams-stat-val" style="color:#1A7F37;">High</div><div class="teams-stat-label">AI Trust</div></div>
+                        <div class="teams-stat"><div class="teams-stat-val">14</div><div class="teams-stat-label">Prompts</div></div>
+                        <div class="teams-stat"><div class="teams-stat-val" style="color:#1A7F37;">~2.4h</div><div class="teams-stat-label">Time Saved</div></div>
+                      </div>
+                      <div class="teams-card-row"><span>PR:</span> feat: add JWT auth middleware · alice · acme-corp/backend-api</div>
+                      <div class="teams-card-row"><span>All trust pillars:</span> Security ✓ · Reliability ✓ · Dep. Trust ✓ · Test ✓</div>
+                      <div style="margin-top:8px;"><button class="teams-btn">View PR</button><button class="teams-btn">Release Evidence</button></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div style="font-size:12px;color:var(--text3);margin-bottom:6px;">DM to @bob — Ship Blocked (P0 · immediate)</div>
+          <div class="mockup-shell">
+            <div class="teams-bg" style="height:auto;display:block;">
+              <div class="teams-topbar" style="background:#D93025;"><div class="teams-channel-name">DM · CognitivTrust</div></div>
+              <div style="padding:14px;background:#F5F5F5;">
+                <div class="teams-msg">
+                  <div class="teams-avatar ct" style="background:#D93025;">CT</div>
+                  <div style="flex:1;">
+                    <div><span class="teams-msg-name">CognitivTrust</span><span class="teams-msg-time">Today 3:47 PM</span></div>
+                    <div class="teams-card block-card">
+                      <div class="teams-card-title" style="color:#D93025;">🔴 PR #412 — Ship Blocked (Score: 8/100)</div>
+                      <div class="teams-card-row"><span>Blocker:</span> AI introduced hardcoded Stripe live key — unreliable AI output, not release-ready</div>
+                      <div class="teams-card-row"><span>File:</span> <code style="background:#F0F0F0;padding:1px 4px;border-radius:2px;font-size:11px;">src/services/payment.ts:23</code></div>
+                      <div class="teams-card-row"><span>Action needed:</span> Rotate Stripe key + remove from source + re-run CT</div>
+                      <div style="margin-top:8px;"><button class="teams-btn" style="color:#D93025;border-color:#D93025;">View PR #412</button><button class="teams-btn">Key Rotation Guide</button></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="tip"><strong>CEO talking point:</strong> Teams enterprises already live in Teams. CT meets them there with a Ship Score card every time a PR is ready or blocked — no new tools to open, no new dashboards to check. One card per PR. Everyone sees the release confidence in the channel they already use.</div>
+    </div>
+
+    <!-- ═══ LINEAR ══════════════════════════════════════════════ -->
+    <div id="page-linear" class="page">
+      <div class="section-header">
+        <div class="recommended-badge">✦ Recommended Option</div>
+        <div class="section-title">Linear — CT Release Comment + Ship Labels</div>
+        <div class="section-sub">When a PR analysis completes, CT automatically updates the linked Linear issue with a Ship Score, trust pillar breakdown, and AI session lineage. Labels like <strong style="color:var(--ct-green);">CT: Ship-Ready</strong> and <strong style="color:var(--ct-red);">CT: Release-Blocked</strong> appear on sprint boards — making release confidence visible without opening a single PR.</div>
+      </div>
+      <div class="row" style="margin-bottom:8px;">
+        <span class="badge badge-blue">commentCreate + issueUpdate mutations</span>
+        <span class="badge badge-green">Low effort · Linear GraphQL API</span>
+      </div>
+
+      <div class="mockup-shell">
+        <div class="shell-chrome">
+          <div class="chrome-dots"><div class="chrome-dot" style="background:#FF5F57"></div><div class="chrome-dot" style="background:#FEBC2E"></div><div class="chrome-dot" style="background:#28C840"></div></div>
+          <div class="chrome-url">linear.app / acme-corp / issue / ENG-412</div>
+        </div>
+        <div class="linear-bg">
+          <div class="linear-sidebar">
+            <div class="linear-ws"><div class="linear-ws-icon">A</div>acme-corp</div>
+            <div class="linear-nav active">Issues</div>
+            <div class="linear-nav">Cycles</div>
+            <div class="linear-nav">Projects</div>
+            <div class="linear-section">Engineering</div>
+            <div class="linear-nav">Backlog</div>
+            <div class="linear-nav">In Progress</div>
+            <div class="linear-nav">Done</div>
+          </div>
+          <div class="linear-main">
+            <div class="linear-topbar">
+              <div class="row">
+                <span class="linear-issue-id">ENG-412</span>
+                <span class="linear-pill ship">In Review</span>
+              </div>
+              <div class="linear-issue-title">Add JWT authentication to API layer</div>
+            </div>
+            <div class="linear-body">
+              <div class="linear-desc">Implement JWT middleware for the Express API router using RS256. Validate issuer and audience fields per the security specification. PR: #419</div>
+              <div class="row" style="margin-bottom:14px;gap:6px;">
+                <span class="linear-label backend">backend</span>
+                <span class="linear-label ct-ship">CT: Ship-Ready</span>
+                <span class="linear-label ct-ship" style="background:rgba(79,142,247,0.12);color:#93B8F7;border-color:rgba(79,142,247,0.25);">CT: Ship Score 92</span>
+                <span class="linear-label ct-ship" style="background:rgba(139,92,246,0.12);color:#A78BFA;border-color:rgba(139,92,246,0.25);">CT: AI-Trust High</span>
+              </div>
+              <div class="linear-comment">
+                <div class="linear-comment-avatar ct">CT</div>
+                <div class="linear-comment-body">
+                  <div class="linear-comment-header">
+                    <span class="linear-comment-name">CognitivTrust</span>
+                    <span class="linear-comment-time">May 29 · 3:41 PM</span>
+                  </div>
+                  <div class="linear-comment-card">
+                    <div class="row" style="margin-bottom:10px;">
+                      <span style="font-size:13px;font-weight:700;color:#FFFFFF;">PR #419 — Release Assessment Complete</span>
+                      <span class="spacer"></span>
+                      <span class="linear-pill ship">🚀 Ship-Ready</span>
+                    </div>
+                    <div class="linear-stats">
+                      <div class="linear-stat"><div class="linear-stat-val" style="color:#22C55E;">92</div><div class="linear-stat-label">Ship Score</div></div>
+                      <div class="linear-stat"><div class="linear-stat-val" style="color:#22C55E;">High</div><div class="linear-stat-label">AI Trust</div></div>
+                      <div class="linear-stat"><div class="linear-stat-val" style="color:#22C55E;">+3</div><div class="linear-stat-label">Reliability Δ</div></div>
+                      <div class="linear-stat"><div class="linear-stat-val">14</div><div class="linear-stat-label">AI Prompts</div></div>
+                      <div class="linear-stat"><div class="linear-stat-val" style="color:#22C55E;">~2.4h</div><div class="linear-stat-label">Time Saved</div></div>
+                    </div>
+                    <div style="font-size:12px;color:#8B8B8F;margin:8px 0;">Trust pillars: Security ✓ · Reliability ✓ (1 note → ENG-413) · Dep. Trust ✓ · Tests ✓ · AI Trust: High</div>
+                    <div style="font-size:12px;color:var(--ct-blue);cursor:pointer;">View full release report → app.cognitivtrust.com/releases/PR-419</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="tip"><strong>CEO talking point:</strong> When a PM looks at the sprint board, they see <em>CT: Ship-Ready</em> or <em>CT: Release-Blocked</em> right on the issue card — no engineering explanation needed. Release confidence becomes a first-class property of every ticket, automatically maintained by CT. Sprint planning gets faster. Blockers get surfaced earlier.</div>
+    </div>
+
+    <!-- ═══ JIRA ════════════════════════════════════════════════ -->
+    <div id="page-jira" class="page">
+      <div class="section-header">
+        <div class="recommended-badge">✦ Recommended Option</div>
+        <div class="section-title">Jira — CT Release Readiness Panel</div>
+        <div class="section-sub">A CT panel in the Jira issue right sidebar — same column as Assignee and Labels — showing the Ship Score, all five trust pillars, AI session lineage, and a one-click link to the full release evidence. Zero friction for developers. PMs and release managers see release confidence without asking engineers.</div>
+      </div>
+      <div class="row" style="margin-bottom:8px;">
+        <span class="badge badge-blue">Atlassian Forge jira:issueContext module</span>
+        <span class="badge badge-amber">Medium effort · Jira</span>
+      </div>
+
+      <div class="mockup-shell">
+        <div class="shell-chrome">
+          <div class="chrome-dots"><div class="chrome-dot" style="background:#FF5F57"></div><div class="chrome-dot" style="background:#FEBC2E"></div><div class="chrome-dot" style="background:#28C840"></div></div>
+          <div class="chrome-url">acme-corp.atlassian.net / jira / ENG-412</div>
+        </div>
+        <div class="jira-bg">
+          <div class="jira-sidebar">
+            <div class="jira-nav-icon">🏠</div><div class="jira-nav-icon">📋</div><div class="jira-nav-icon">📊</div><div class="jira-nav-icon">⚙️</div>
+          </div>
+          <div class="jira-main">
+            <div class="jira-topbar">
+              <span class="jira-topbar-logo">Jira</span>
+              <span class="jira-topbar-nav">Projects</span>
+              <span class="jira-topbar-nav">Boards</span>
+            </div>
+            <div class="jira-content">
+              <div class="jira-issue-main">
+                <div class="jira-issue-id">ENG-412</div>
+                <div class="jira-issue-title">Add JWT authentication to API layer</div>
+                <div class="jira-issue-desc">Implement JWT middleware for the Express API router using RS256. PR: #419</div>
+                <div class="jira-panel-tabs">
+                  <div class="jira-tab">Description</div>
+                  <div class="jira-tab">Activity</div>
+                  <div class="jira-tab active" style="color:#0052CC;border-bottom-color:#0052CC;">CT Release Readiness</div>
+                </div>
+                <div class="jira-ct-panel">
+                  <div class="jira-ct-header">
+                    <span class="jira-ct-brand">COGNITIVTRUST</span>
+                    <span class="jira-ct-verdict ship">🚀 Ship-Ready</span>
+                    <span style="margin-left:auto;font-size:11px;color:#5E6C84;">PR #419 · May 29, 2026</span>
+                  </div>
+                  <div class="jira-stats">
+                    <div class="jira-stat"><div class="jira-stat-val green">92</div><div class="jira-stat-label">Ship Score</div></div>
+                    <div class="jira-stat"><div class="jira-stat-val green">High</div><div class="jira-stat-label">AI Trust</div></div>
+                    <div class="jira-stat"><div class="jira-stat-val green">+3</div><div class="jira-stat-label">Reliability Δ</div></div>
+                    <div class="jira-stat"><div class="jira-stat-val">14</div><div class="jira-stat-label">AI Prompts</div></div>
+                    <div class="jira-stat"><div class="jira-stat-val green">~2.4h</div><div class="jira-stat-label">Time Saved</div></div>
+                  </div>
+                  <div style="font-size:12px;font-weight:600;color:#172B4D;margin:8px 0 6px;">Trust Pillars</div>
+                  <div class="jira-pillars">
+                    <div class="jira-pillar"><div class="jira-pillar-icon">🛡️</div><div class="jira-pillar-label">Security</div><div class="jira-pillar-val ok">✓ Pass</div></div>
+                    <div class="jira-pillar"><div class="jira-pillar-icon">🔧</div><div class="jira-pillar-label">Reliability</div><div class="jira-pillar-val warn">⚠ Note</div></div>
+                    <div class="jira-pillar"><div class="jira-pillar-icon">📦</div><div class="jira-pillar-label">Dep. Trust</div><div class="jira-pillar-val ok">✓ Clean</div></div>
+                    <div class="jira-pillar"><div class="jira-pillar-icon">🧪</div><div class="jira-pillar-label">Test Confidence</div><div class="jira-pillar-val ok">✓ 8 tests</div></div>
+                  </div>
+                  <div style="font-size:12px;color:#5E6C84;margin:8px 0 4px;">AI Session Lineage: alice · feat/jwt-auth · May 29 · 14 prompts · AI Trust Level: High</div>
+                  <div style="display:flex;gap:8px;margin-top:10px;">
+                    <button class="gh-btn" style="font-size:12px;">Full Release Report</button>
+                    <button class="gh-btn" style="font-size:12px;">Release Evidence</button>
+                  </div>
+                </div>
+              </div>
+              <div class="jira-right-panel">
+                <div class="jira-field-label">Assignee</div>
+                <div class="jira-field-val">alice</div>
+                <div class="jira-field-label">Status</div>
+                <div class="jira-field-val">In Review</div>
+                <div class="jira-field-label">CT Ship Score</div>
+                <div class="jira-field-val" style="color:#006644;font-weight:700;">92 / 100</div>
+                <div class="jira-field-label">CT Verdict</div>
+                <div><span class="conf-status done">Ship-Ready</span></div>
+                <div class="jira-field-label">AI Trust Level</div>
+                <div class="jira-field-val" style="color:#006644;font-weight:600;">High</div>
+                <div class="jira-field-label">CT Labels</div>
+                <div style="display:flex;flex-direction:column;gap:4px;margin-top:4px;">
+                  <span class="notion-tag green" style="width:fit-content;">CT: Ship-Ready</span>
+                  <span class="notion-tag" style="background:#EAF2FF;color:#0052CC;width:fit-content;">CT: AI-Trust High</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="tip"><strong>CEO talking point:</strong> PMs and release managers in Jira see Ship Score, AI Trust Level, and a trust pillar breakdown right on the issue — without asking an engineer "is this safe to release?" Release confidence is now a Jira field, not a conversation.</div>
+    </div>
+
+    <!-- ═══ NOTION ═════════════════════════════════════════════ -->
+    <div id="page-notion" class="page">
+      <div class="section-header">
+        <div class="recommended-badge">✦ Recommended Option</div>
+        <div class="section-title">Notion — AI-Assisted Development Log (Auto-Maintained)</div>
+        <div class="section-sub">CT automatically appends to the team's Notion runbooks and release logs — recording what was built with AI, the Ship Score achieved, AI trust level, and any items resolved. Living documentation that keeps itself current, so teams can ship faster without sacrificing the paper trail.</div>
+      </div>
+      <div class="row" style="margin-bottom:8px;">
+        <span class="badge badge-blue">blocks.children.append API</span>
+        <span class="badge badge-green">Low effort · Notion REST API</span>
+      </div>
+
+      <div class="mockup-shell" style="border-color:#E5E7EB;">
+        <div style="background:#F9FAFB;padding:6px 14px;border-bottom:1px solid #E5E7EB;display:flex;align-items:center;gap:8px;">
+          <div class="chrome-dots"><div class="chrome-dot" style="background:#FF5F57"></div><div class="chrome-dot" style="background:#FEBC2E"></div><div class="chrome-dot" style="background:#28C840"></div></div>
+          <div style="flex:1;text-align:center;font-size:11px;color:#9CA3AF;">notion.so / acme-corp / engineering / jwt-authentication-runbook</div>
+        </div>
+        <div class="notion-bg">
+          <div class="notion-topbar">
+            <div class="notion-breadcrumb">Engineering <span>›</span> Release Runbooks <span>›</span> JWT Authentication</div>
+          </div>
+          <div class="notion-content">
+            <div class="notion-page-title">JWT Authentication — Release Runbook</div>
+            <div class="notion-text">Last updated by alice · Jan 15, 2026 — RS256 key rotation procedure and AI-assisted implementation log.</div>
+            <hr class="notion-divider">
+            <div class="notion-h2">Implementation Standards</div>
+            <div class="notion-text" style="color:#6B7280;">[ …existing runbook content… ]</div>
+            <hr class="notion-divider">
+            <div class="notion-h2" style="display:flex;align-items:center;gap:8px;">CT AI Development Log <span style="font-size:12px;font-weight:400;color:#6B7280;">(auto-maintained by CognitivTrust)</span></div>
+
+            <!-- Ship-ready entry -->
+            <div class="notion-callout green">
+              <div class="notion-callout-icon">🚀</div>
+              <div>
+                <strong>Ship-Ready · May 29, 2026 — JWT RS256 Middleware</strong><br>
+                <strong>PR:</strong> #419 · feat: add JWT auth middleware · alice<br>
+                <strong>Ship Score:</strong> 92/100 · AI Trust Level: High · Reliability Δ: +3<br>
+                <strong>AI contribution:</strong> 14 prompts · 61% AI attribution · ~2.4h developer time saved<br>
+                <strong>Trust pillars:</strong> Security ✓ · Reliability ✓ (1 note resolved) · Dep. Trust ✓ · Tests ✓<br>
+                <strong>CT Trace:</strong> <a style="color:#166534;text-decoration:underline;">sess_8xQmR2vLpT → release report PR-419 →</a>
+              </div>
+            </div>
+
+            <!-- Reliability item resolved -->
+            <div class="notion-callout auto">
+              <div class="notion-callout-icon">🔧</div>
+              <div>
+                <strong>Reliability Item Resolved — HS256 Fallback Removed</strong><br>
+                <strong>Item:</strong> HS256 algorithm fallback in auth.ts:42 — detected by CT at IDE layer during session<br>
+                <strong>Resolution:</strong> Algorithm restricted to RS256 only · Commit abc1234 · PR #421<br>
+                <strong>Impact on Ship Score:</strong> 88 → 100 after fix · Reliability pillar: ⚠ → ✓
+              </div>
+            </div>
+
+            <!-- Blocked item -->
+            <div class="notion-callout amber">
+              <div class="notion-callout-icon">🔴</div>
+              <div>
+                <strong>Release Blocked — May 29, 2026 — Payments Feature</strong><br>
+                <strong>PR:</strong> #412 · feat: add Stripe payment processing · bob · Ship Score: 8/100<br>
+                <strong>Blocker:</strong> AI-introduced hardcoded Stripe live key in <code style="background:#FFFBEB;padding:1px 4px;border-radius:2px;">payment.ts:23</code> — CT IDE layer not yet deployed to dave<br>
+                <strong>Status:</strong> Merge blocked · Key rotation in progress · <a style="color:#92400E;text-decoration:underline;">Remediation steps →</a><br>
+                <strong>Note:</strong> Once CT IDE is deployed to all engineers, this class of AI mistake is caught before commit.
+              </div>
+            </div>
+
+            <div style="margin-top:14px;">
+              <table class="notion-table">
+                <tr><th>Date</th><th>Feature</th><th>Ship Score</th><th>AI Trust</th><th>Time Saved</th><th>Status</th></tr>
+                <tr><td>May 29</td><td>JWT Auth Middleware</td><td><strong style="color:#166534;">92/100</strong></td><td>High</td><td>~2.4h</td><td><span class="notion-tag green">Shipped</span></td></tr>
+                <tr><td>May 29</td><td>Stripe Payment Processing</td><td><strong style="color:#991B1B;">8/100</strong></td><td>Low</td><td>—</td><td><span class="notion-tag red">Blocked</span></td></tr>
+                <tr><td>May 22</td><td>User Profile API</td><td><strong style="color:#166534;">97/100</strong></td><td>High</td><td>~3.1h</td><td><span class="notion-tag green">Shipped</span></td></tr>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="tip"><strong>CEO talking point:</strong> Every AI-assisted feature the team builds is automatically logged in Notion — Ship Score, AI trust level, time saved, and release outcome. Engineering leadership gets a living record of how reliably the team is using AI, without anyone writing documentation. Over time this becomes the team's AI productivity and reliability history.</div>
+    </div>
+
+    <!-- ═══ CONFLUENCE ════════════════════════════════════════ -->
+    <div id="page-confluence" class="page">
+      <div class="section-header">
+        <div class="recommended-badge">✦ Recommended Option</div>
+        <div class="section-title">Confluence — AI Trust &amp; Release Evidence Space</div>
+        <div class="section-sub">CT maintains a Confluence space as the organization's AI trust evidence repository — recording every release decision, Ship Score, AI trust level, and governance event. SOC2, ISO27001, and internal audits all draw from one always-current space. No engineering hours spent on audit prep.</div>
+      </div>
+      <div class="row" style="margin-bottom:8px;">
+        <span class="badge badge-blue">Forge confluence:spacePage + REST API</span>
+        <span class="badge badge-amber">Medium effort · Confluence</span>
+      </div>
+
+      <div class="mockup-shell" style="border-color:#DFE1E6;">
+        <div style="background:#0052CC;padding:5px 12px;display:flex;align-items:center;gap:10px;">
+          <div class="chrome-dots"><div class="chrome-dot" style="background:rgba(255,255,255,0.3)"></div><div class="chrome-dot" style="background:rgba(255,255,255,0.3)"></div><div class="chrome-dot" style="background:rgba(255,255,255,0.3)"></div></div>
+          <div style="flex:1;text-align:center;font-size:11px;color:rgba(255,255,255,0.6);">acme-corp.atlassian.net / wiki / spaces / CT-TRUST</div>
+        </div>
+        <div class="conf-bg">
+          <div class="conf-topbar"><div class="conf-logo">Confluence</div><div class="conf-nav">Spaces</div><div class="conf-nav">Pages</div></div>
+          <div class="conf-content">
+            <div class="conf-space-nav">
+              <div class="conf-space-title">CT AI Trust Evidence</div>
+              <div class="conf-nav-item active">Release Decisions</div>
+              <div class="conf-nav-item">AI Reliability Log</div>
+              <div class="conf-nav-item">SOC 2 CC6.6</div>
+              <div class="conf-nav-item">ISO A.8.25</div>
+              <div class="conf-nav-item">Weekly Reports</div>
+            </div>
+            <div class="conf-page">
+              <div class="conf-page-title">CT-TRUST — Release Decision Log · May 2026</div>
+              <div class="conf-page-meta"><span>Maintained by CognitivTrust (auto-updated)</span><span>Last updated: May 29, 2026</span></div>
+              <div class="conf-byline">
+                <span class="conf-byline-ct">CT</span>
+                <span style="font-size:11px;color:#0052CC;font-weight:600;">Status:</span>
+                <span class="conf-status done">Active</span>
+                <span style="font-size:11px;color:#5E6C84;">16 release decisions this month · Export: CSV PDF JSON</span>
+              </div>
+              <div style="font-size:13px;color:#172B4D;line-height:1.6;margin-bottom:14px;">
+                Every PR that passes or fails the CT Release Gate is recorded here with the Ship Score, AI Trust Level, all trust pillar results, and full session lineage. This log serves as evidence of the organization's AI governance and release reliability program.
+              </div>
+
+              <div class="conf-h2">Release Decision Records — May 2026</div>
+              <table class="conf-table">
+                <tr><th>Trace ID</th><th>Date</th><th>PR / Feature</th><th>Ship Score</th><th>AI Trust</th><th>Verdict</th></tr>
+                <tr>
+                  <td><span class="conf-trace-id">CT-R-00419</span></td>
+                  <td>May 29</td>
+                  <td>PR #419 · JWT Auth · alice</td>
+                  <td><strong style="color:#006644;">92/100</strong></td>
+                  <td>High</td>
+                  <td><span class="conf-status done">Cleared to Ship</span></td>
+                </tr>
+                <tr>
+                  <td><span class="conf-trace-id">CT-R-00412</span></td>
+                  <td>May 29</td>
+                  <td>PR #412 · Stripe Payments · bob</td>
+                  <td><strong style="color:#CF222E;">8/100</strong></td>
+                  <td>Low</td>
+                  <td><span class="conf-status blocked">Ship Blocked</span></td>
+                </tr>
+                <tr>
+                  <td><span class="conf-trace-id">CT-R-00407</span></td>
+                  <td>May 22</td>
+                  <td>PR #407 · User Profile · carol</td>
+                  <td><strong style="color:#006644;">97/100</strong></td>
+                  <td>High</td>
+                  <td><span class="conf-status done">Cleared to Ship</span></td>
+                </tr>
+              </table>
+
+              <div class="conf-h2" style="margin-top:20px;">AI Reliability Trends — May 2026</div>
+              <table class="conf-table">
+                <tr><th>Metric</th><th>This Month</th><th>vs. Last Month</th><th>Status</th></tr>
+                <tr><td>Avg Ship Score</td><td>84 / 100</td><td>+6 pts</td><td><span class="conf-status done">Improving</span></td></tr>
+                <tr><td>AI Trust Level (team avg)</td><td>High</td><td>+1 tier</td><td><span class="conf-status done">Improving</span></td></tr>
+                <tr><td>PRs Cleared to Ship</td><td>14 of 16 (87%)</td><td>+12%</td><td><span class="conf-status done">On Track</span></td></tr>
+                <tr><td>AI-introduced blockers caught at IDE</td><td>3 of 4 (75%)</td><td>—</td><td><span class="conf-status warn">Partial — 1 reached PR</span></td></tr>
+                <tr><td>Developer time saved by AI</td><td>~42h</td><td>+8h</td><td><span class="conf-status done">On Track</span></td></tr>
+              </table>
+
+              <div style="margin-top:16px;display:flex;gap:8px;">
+                <button class="gh-btn primary" style="font-size:12px;">Export Evidence Bundle (PDF)</button>
+                <button class="gh-btn" style="font-size:12px;">Export for SIEM</button>
+                <button class="gh-btn" style="font-size:12px;">SOC2 Evidence Pack</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="tip"><strong>CEO talking point:</strong> CognitivTrust's Confluence space is the organization's proof that AI-assisted development is reliable, governed, and auditable. Ship Scores, AI Trust Levels, and release decisions are all there — ready for an auditor, a board member, or a new CTO asking "how do you know your AI code is trustworthy?" The answer is one link.</div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+  function show(id, el) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    document.getElementById('page-' + id).classList.add('active');
+    el.classList.add('active');
+    window.scrollTo(0, 0);
+  }
+</script>
+</body>
+</html>

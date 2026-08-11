@@ -1,0 +1,15 @@
+config_id: jira
+org_id: 1
+label: Jira webhook → DiscussionAtom
+transport: webhook
+mode: dry_run
+atom_type: discussion
+event_kind: jira_issue_event
+records_path: "$.issue"
+field_map:
+  id: "$.id"
+  payload.title: "$.fields.summary"
+  payload.body: "$.fields.description"
+  payload.actor: "$.fields.assignee.displayName"
+  payload.surface: "literal:jira"
+  payload.url: "$.self"

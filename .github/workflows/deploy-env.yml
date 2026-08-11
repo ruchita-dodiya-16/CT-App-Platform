@@ -1,0 +1,419 @@
+name: Deploy — Shared Environment Job
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Reusable workflow called by cicd.yml for PRODUCTION, DEMO, and LOCAL-DEV.
+#
+# Why a reusable workflow (not composite action)?
+#   • Only workflow_call can accept `environment:` as an input, which gives
+#     the job access to the correct GitHub environment's scoped secrets.
+#   • `secrets: inherit` from the caller passes those secrets automatically.
+#   • The three callers in cicd.yml become pure configuration — ~15 lines each.
+#
+# Inputs that differ per environment:
+#   environment        → PRODUCTION | DEMO | LOCAL-DEV
+#   image_tag          → from prepare.outputs.image_tag
+#   deploy_branch      → the branch to git-reset to on the VM
+#   compose_extra_file → docker-compose.prod.yml | docker-compose.dev.yml
+#   compose_profiles   → "prod" for cloud envs, "" for local-dev
+#   infra_services     → derived from compose_extra_file (no SSH quoting issues)
+#   log_branch_label   → written to deploy-history.log
+#   bootstrap          → true only for local-dev (installs git/docker if needed)
+#   brain_enabled      → true to also build/upload .env.brain and deploy Brain
+#   mkdocs_enabled     → true to pull the mkdocs image and start the docs service
+# ──────────────────────────────────────────────────────────────────────────────
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: GitHub environment name (PRODUCTION / DEMO / LOCAL-DEV)
+        required: true
+        type: string
+      image_tag:
+        description: Docker image tag to deploy
+        required: true
+        type: string
+      deploy_branch:
+        description: Git branch to sync on the remote VM
+        required: true
+        type: string
+      compose_extra_file:
+        description: "Second compose override file (e.g. docker-compose.prod.yml)"
+        required: true
+        type: string
+      compose_profiles:
+        description: COMPOSE_PROFILES value — leave empty for local-dev
+        required: false
+        type: string
+        default: ""
+      log_branch_label:
+        description: Branch label written to deploy-history.log
+        required: true
+        type: string
+      bootstrap:
+        description: Install git/docker and init repo if missing (local-dev only)
+        required: false
+        type: boolean
+        default: false
+      deploy_version:
+        description: "Version from deploy/DEPLOY_VERSION (e.g. 1.4.0) — logged for traceability"
+        required: false
+        type: string
+        default: ""
+      brain_enabled:
+        description: >
+          When true, build and upload .env.brain and deploy Context Brain services
+          alongside the platform stack. Requires Brain secrets to be configured
+          in the GitHub environment.
+        required: false
+        type: boolean
+        default: false
+      mkdocs_enabled:
+        description: >
+          When true, pull the mkdocs image and start the mkdocs service.
+          Also enables the proxy /mkdocs/ location and DOMAIN_DOCS routing.
+        required: false
+        type: boolean
+        default: false
+
+jobs:
+  deploy:
+    # runs-on: ubuntu-latest
+    runs-on: self-hosted
+    # environment: resolves the correct GitHub environment's scoped secrets,
+    # which are then available to every step in this job.
+    environment: ${{ inputs.environment }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Guard: skip all deploy steps gracefully if GCP secrets are not configured
+      # for this GitHub environment. Prevents failures on new/unconfigured VMs.
+      - name: Check deployment prerequisites
+        id: guard
+        env:
+          GCP_HOST: ${{ secrets.GCP_HOST }}
+          GCP_USER: ${{ secrets.GCP_USER }}
+        run: |
+          if [ -z "$GCP_HOST" ] || [ -z "$GCP_USER" ]; then
+            echo "::notice title=Deploy skipped::GCP_HOST or GCP_USER not set for the '${{ inputs.environment }}' environment. Add GCP_HOST, GCP_SSH_KEY and GCP_USER to the GitHub environment secrets to enable deployment."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            VER="${{ inputs.deploy_version }}"
+            echo "::notice title=Deploying ${{ inputs.environment }}::Version ${VER:-unset} → image ${{ inputs.image_tag }}"
+          fi
+
+      - name: Setup SSH
+        if: steps.guard.outputs.skip != 'true'
+        uses: ./.github/actions/ssh-setup
+        with:
+          ssh_private_key: ${{ secrets.GCP_SSH_KEY }}
+          gcp_host:        ${{ secrets.GCP_HOST }}
+
+      # .env generation — skipped when guard fires:
+      # • Variables → auto-dumped via toJSON(vars); adding a new variable to the
+      #               GitHub environment requires no changes here.
+      # • Secrets   → listed below with _S_ prefix (stripped on write).
+      #               To add a new secret: add one _S_ line here AND run:
+      #               gh secret set NAME --env ENV --body VALUE
+      # • Computed  → IMAGE_TAG / IMAGE_REGISTRY appended by shell after the script.
+      - name: Build and upload .env to remote
+        if: steps.guard.outputs.skip != 'true'
+        env:
+          ALL_VARS: ${{ toJSON(vars) }}
+          # ── App secrets (workflow-only: GCP_SSH_KEY, GCP_HOST, GCP_USER) ──────
+          _S_DATABASE_URL:               ${{ secrets.DATABASE_URL }}
+          _S_DB_PASSWORD:                ${{ secrets.DB_PASSWORD }}
+          _S_SESSION_SECRET:             ${{ secrets.SESSION_SECRET }}
+          _S_JWT_SECRET:                 ${{ secrets.JWT_SECRET }}
+          _S_ENCRYPTION_KEY:             ${{ secrets.ENCRYPTION_KEY }}
+          _S_GOOGLE_CLIENT_ID:           ${{ secrets.GOOGLE_CLIENT_ID }}
+          _S_GOOGLE_CLIENT_SECRET:       ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          _S_GH_CLIENT_ID:               ${{ secrets.GH_CLIENT_ID }}
+          _S_GH_CLIENT_SECRET:           ${{ secrets.GH_CLIENT_SECRET }}
+          _S_AZURE_DEVOPS_CLIENT_ID:     ${{ secrets.AZURE_DEVOPS_CLIENT_ID }}
+          _S_AZURE_DEVOPS_CLIENT_SECRET: ${{ secrets.AZURE_DEVOPS_CLIENT_SECRET }}
+          _S_AZURE_DEVOPS_TENANT_ID:     ${{ secrets.AZURE_DEVOPS_TENANT_ID }}
+          _S_GH_APP_ID:                  ${{ secrets.GH_APP_ID }}
+          _S_GH_APP_PRIVATE_KEY:         ${{ secrets.GH_APP_PRIVATE_KEY }}
+          _S_GH_APP_WEBHOOK_SECRET:      ${{ secrets.GH_APP_WEBHOOK_SECRET }}
+          _S_SLACK_CLIENT_ID:            ${{ secrets.SLACK_CLIENT_ID }}
+          _S_SLACK_CLIENT_SECRET:        ${{ secrets.SLACK_CLIENT_SECRET }}
+          _S_SLACK_SIGNING_SECRET:       ${{ secrets.SLACK_SIGNING_SECRET }}
+          _S_SLACK_LEADS_WEBHOOK_URL:    ${{ secrets.SLACK_LEADS_WEBHOOK_URL }}
+          _S_SLACK_CONTACT_WEBHOOK_URL:  ${{ secrets.SLACK_CONTACT_WEBHOOK_URL }}
+          _S_SMTP_PASS:                  ${{ secrets.SMTP_PASS }}
+          _S_REDIS_URL:                  ${{ secrets.REDIS_URL }}
+          _S_RABBITMQ_PASS:              ${{ secrets.RABBITMQ_PASS }}
+          _S_RABBITMQ_URL:               ${{ secrets.RABBITMQ_URL }}
+          _S_ANTHROPIC_API_KEY:          ${{ secrets.ANTHROPIC_API_KEY }}
+          _S_LOGFIRE_TOKEN:              ${{ secrets.LOGFIRE_TOKEN }}
+          _S_LOGFIRE_READ_TOKEN:         ${{ secrets.LOGFIRE_READ_TOKEN }}
+          _S_SENTRY_DSN:                 ${{ secrets.SENTRY_DSN }}
+          _S_VITE_SENTRY_DSN:            ${{ secrets.VITE_SENTRY_DSN }}
+          _S_SENTRY_API_TOKEN:           ${{ secrets.SENTRY_API_TOKEN }}
+          _S_POSTHOG_API_KEY:            ${{ secrets.POSTHOG_API_KEY }}
+          _S_VITE_POSTHOG_API_KEY:       ${{ secrets.VITE_POSTHOG_API_KEY }}
+          _S_POSTHOG_PROJECT_ID:         ${{ secrets.POSTHOG_PROJECT_ID }}
+          _S_POSTHOG_PERSONAL_API_KEY:   ${{ secrets.POSTHOG_PERSONAL_API_KEY }}
+          _S_MKDOCS_PASSWORD:            ${{ secrets.MKDOCS_PASSWORD }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/write-dotenv.py > .env
+          {
+            echo "IMAGE_TAG=${{ inputs.image_tag }}"
+            echo "IMAGE_REGISTRY=ghcr.io/cognitivtrust"
+          } >> .env
+          ssh "${{ secrets.GCP_USER }}@${{ secrets.GCP_HOST }}" "mkdir -p ~/platform"
+          scp .env "${{ secrets.GCP_USER }}@${{ secrets.GCP_HOST }}:~/platform/.env"
+          rm -f .env
+
+      # Brain secrets use the _BS_ prefix to distinguish them from platform secrets.
+      # To add a new brain secret: add one _BS_ line here AND run:
+      #   gh secret set NAME --env ENV --body VALUE
+      # Non-secret brain variables (BRAIN_LOG_LEVEL, etc.) are appended inline.
+      - name: Build and upload .env.brain to remote
+        if: steps.guard.outputs.skip != 'true' && inputs.brain_enabled == true
+        env:
+          # ── Brain secrets ─────────────────────────────────────────────────────
+          _BS_BRAIN_JWT_SECRET:                    ${{ secrets.BRAIN_JWT_SECRET }}
+          _BS_NEO4J_PASSWORD:                      ${{ secrets.NEO4J_PASSWORD }}
+          _BS_PGB_PASSWORD:                        ${{ secrets.PGB_PASSWORD }}
+          _BS_MINIO_SECRET_KEY:                    ${{ secrets.MINIO_SECRET_KEY }}
+          _BS_BRAIN_AUDIT_HMAC_KEY:                ${{ secrets.BRAIN_AUDIT_HMAC_KEY }}
+          _BS_BRAIN_INGEST_SHARED_SECRET_CURRENT:  ${{ secrets.BRAIN_INGEST_SHARED_SECRET_CURRENT }}
+          # Optional secrets — empty values are written but harmless (overridden by defaults in compose)
+          _BS_LITELLM_MASTER_KEY:                  ${{ secrets.LITELLM_MASTER_KEY }}
+          _BS_VOYAGE_API_KEY:                      ${{ secrets.VOYAGE_API_KEY }}
+          _BS_LANGFUSE_NEXTAUTH_SECRET:            ${{ secrets.LANGFUSE_NEXTAUTH_SECRET }}
+          _BS_LANGFUSE_SALT:                       ${{ secrets.LANGFUSE_SALT }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/write-dotenv.py --prefix _BS_ > .env.brain
+          # Append non-secret brain variables and computed image coordinates
+          {
+            echo "BRAIN_INGEST_ALLOWED_PRODUCERS=backend"
+            echo "BRAIN_LOG_LEVEL=INFO"
+            echo "IMAGE_TAG=${{ inputs.image_tag }}"
+            echo "IMAGE_REGISTRY=ghcr.io/cognitivtrust"
+          } >> .env.brain
+          scp .env.brain "${{ secrets.GCP_USER }}@${{ secrets.GCP_HOST }}:~/platform/.env.brain"
+          rm -f .env.brain
+
+      - name: Rolling deploy
+        if: steps.guard.outputs.skip != 'true'
+        env:
+          IMAGE_TAG:      ${{ inputs.image_tag }}
+          DEPLOY_VERSION: ${{ inputs.deploy_version }}
+          GITHUB_TOKEN:   ${{ github.token }}
+          GH_ACTOR:       ${{ github.actor }}
+          DEPLOY_BRANCH:  ${{ inputs.deploy_branch }}
+          COMPOSE_EXTRA:  ${{ inputs.compose_extra_file }}
+          COMPOSE_PROFS:  ${{ inputs.compose_profiles }}
+          LOG_LABEL:      ${{ inputs.log_branch_label }}
+          DO_BOOTSTRAP:    ${{ inputs.bootstrap }}
+          BRAIN_ENABLED:   ${{ inputs.brain_enabled }}
+          MKDOCS_ENABLED:  ${{ inputs.mkdocs_enabled }}
+        run: |
+          ssh ${{ secrets.GCP_USER }}@${{ secrets.GCP_HOST }} \
+            IMAGE_TAG="$IMAGE_TAG" \
+            DEPLOY_VERSION="$DEPLOY_VERSION" \
+            GITHUB_TOKEN="$GITHUB_TOKEN" \
+            GH_ACTOR="$GH_ACTOR" \
+            DEPLOY_BRANCH="$DEPLOY_BRANCH" \
+            COMPOSE_EXTRA="$COMPOSE_EXTRA" \
+            COMPOSE_PROFS="$COMPOSE_PROFS" \
+            LOG_LABEL="$LOG_LABEL" \
+            DO_BOOTSTRAP="$DO_BOOTSTRAP" \
+            BRAIN_ENABLED="$BRAIN_ENABLED" \
+            MKDOCS_ENABLED="$MKDOCS_ENABLED" \
+            bash -s << 'DEPLOYEOF'
+            set -euo pipefail
+
+            # ── Bootstrap: install missing tools, init repo (local-dev only) ──
+            if [ "${DO_BOOTSTRAP}" = "true" ]; then
+              if ! command -v git &>/dev/null; then
+                echo "==> Installing git..."
+                sudo apt-get update -qq && sudo apt-get install -y -qq git
+              fi
+              if ! command -v docker &>/dev/null; then
+                echo "==> Installing docker..."
+                curl -fsSL https://get.docker.com | sudo sh
+                sudo usermod -aG docker "$(whoami)"
+                newgrp docker
+              fi
+            fi
+
+            mkdir -p ~/platform
+            cd ~/platform
+
+            # ── Sync code ──────────────────────────────────────────────────────
+            if [ "${DO_BOOTSTRAP}" = "true" ]; then
+              # git init is safe on a non-empty dir (e.g. .env already scp'd).
+              if [ ! -d .git ]; then
+                git init
+                git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/CognitivTrust/platform.git"
+              else
+                git remote set-url origin "https://x-access-token:${GITHUB_TOKEN}@github.com/CognitivTrust/platform.git"
+              fi
+              echo "==> Syncing branch: ${DEPLOY_BRANCH}"
+              git fetch origin "${DEPLOY_BRANCH}" --quiet
+              git reset --hard FETCH_HEAD
+              git clean -fd --quiet
+            else
+              git remote set-url origin "https://x-access-token:${GITHUB_TOKEN}@github.com/CognitivTrust/platform.git"
+              git fetch --all --quiet
+              git reset --hard "origin/${DEPLOY_BRANCH}"
+            fi
+
+            # ── Compose setup ──────────────────────────────────────────────────
+            [ -n "${COMPOSE_PROFS}" ] && export COMPOSE_PROFILES="${COMPOSE_PROFS}"
+            COMPOSE_FILES="-f docker-compose.yml -f ${COMPOSE_EXTRA}"
+
+            # ── Brain overlay — extend compose files if brain is enabled and present ──
+            # Brain and LLM services carry no profile — they start automatically
+            # when the file is included.  No profile injection needed here.
+            BRAIN_PRESENT=false
+            if [ "${BRAIN_ENABLED}" = "true" ] && [ -f docker-compose.brain.yml ]; then
+              COMPOSE_FILES="${COMPOSE_FILES} -f docker-compose.brain.yml --env-file .env.brain"
+              BRAIN_PRESENT=true
+              echo "==> Brain overlay enabled"
+            fi
+
+            # ── Shared deploy helpers (rollback_service / deploy_service / deploy_brain / docker_prune) ──
+            source ~/platform/.github/scripts/remote-deploy.sh
+
+            # ── Pull pre-built images from GHCR ───────────────────────────────
+            echo "${GITHUB_TOKEN}" | docker login ghcr.io -u "${GH_ACTOR}" --password-stdin
+            echo "==> Pulling platform images (tag: ${IMAGE_TAG})..."
+            for svc in backend frontend mcp-gateway website proxy; do
+              docker pull "ghcr.io/cognitivtrust/${svc}:${IMAGE_TAG}"
+            done
+
+            if [ "${BRAIN_PRESENT}" = "true" ]; then
+              echo "==> Pulling brain images (tag: ${IMAGE_TAG})..."
+              for svc in brain-api brain-assembler brain-extractor-realtime brain-extractor-polling brain-extractor-generic brain-linker brain-embedder brain-learning brain-mcp; do
+                docker pull "ghcr.io/cognitivtrust/${svc}:${IMAGE_TAG}"
+              done
+            fi
+
+            if [ "${MKDOCS_ENABLED}" = "true" ]; then
+              echo "==> Pulling mkdocs image (tag: ${IMAGE_TAG})..."
+              docker pull "ghcr.io/cognitivtrust/mkdocs:${IMAGE_TAG}"
+            fi
+
+            # ── Phase 1: Infrastructure (only bring up if missing) ─────────────
+            # Infra services are derived from the compose file, not passed as a
+            # variable, to avoid SSH word-splitting issues with multi-word strings.
+            echo "==> Verifying infrastructure services..."
+            if [ "${COMPOSE_EXTRA}" = "docker-compose.dev.yml" ]; then
+              docker compose $COMPOSE_FILES up -d redis rabbitmq postgres
+            else
+              docker compose $COMPOSE_FILES up -d redis rabbitmq cloudsql-proxy
+            fi
+
+            # ── Phase 2: Application services — order matters ──────────────────
+            deploy_service backend
+            deploy_service celery-worker
+            deploy_service celery-beat
+            deploy_service mcp-gateway
+            deploy_service frontend
+            deploy_service website
+            deploy_service proxy   # always last — depends on frontend + website
+
+            # ── Phase 3: Brain services (if overlay is present) ────────────────
+            if [ "${BRAIN_PRESENT}" = "true" ]; then
+              echo "==> Deploying Context Brain services..."
+              deploy_brain "${DO_BOOTSTRAP}"
+            fi
+
+            # ── Phase 3b: MkDocs (if enabled) ─────────────────────────────────
+            if [ "${MKDOCS_ENABLED}" = "true" ]; then
+              echo "==> Starting mkdocs service..."
+              docker compose $COMPOSE_FILES up -d mkdocs
+            fi
+
+            # ── Phase 4: Record + prune ────────────────────────────────────────
+            VER_LABEL="${DEPLOY_VERSION:-unknown}"
+            echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) | v${VER_LABEL} | ${IMAGE_TAG} | $(git rev-parse --short HEAD) | Deploy successful | ${LOG_LABEL} | ghcr" \
+              >> ~/platform/deploy-history.log
+            docker_prune
+
+            echo "==> Deploy complete"
+            docker system df
+          DEPLOYEOF
+
+      # ── Run Alembic migrations BEFORE health check ────────────────────────────
+      # Must run after Rolling deploy so the backend container already holds the
+      # newest migration files, but BEFORE the health check so that the health
+      # check validates the application against the fully-migrated schema.
+      #
+      # Running AFTER the health check (previous arrangement) caused a window
+      # where the new backend code was live against the old schema — any request
+      # that touched new columns between deploy and migration would fail.
+      #
+      # Steps:
+      #   1. Read the expected head revision from migration files on disk
+      #      (alembic heads — reads the script directory, no DB write required).
+      #   2. Run `alembic upgrade head` inside the running backend container.
+      #   3. Verify the DB revision with `alembic current` matches the file head;
+      #      fail the deploy if they diverge so broken schema never reaches users.
+      - name: Run Alembic migrations and verify
+        if: steps.guard.outputs.skip != 'true'
+        run: |
+          ssh "${{ secrets.GCP_USER }}@${{ secrets.GCP_HOST }}" \
+            COMPOSE_EXTRA="${{ inputs.compose_extra_file }}" \
+            bash -s << 'MIGRATEEOF'
+            set -euo pipefail
+            cd ~/platform
+            COMPOSE_FILES="-f docker-compose.yml -f ${COMPOSE_EXTRA}"
+
+            echo "── Alembic migration ─────────────────────────"
+
+            # Step 1 — derive expected head from migration files (no DB write)
+            echo "==> Reading head revision from migration files..."
+            FILE_HEAD=$(docker compose ${COMPOSE_FILES} exec -T backend \
+              bash -c "cd /app && alembic heads 2>/dev/null" \
+              | grep -Eo '^[a-zA-Z0-9_]+' | head -1)
+            if [ -z "$FILE_HEAD" ]; then
+              echo "ERROR: Could not determine head revision from alembic heads"
+              exit 1
+            fi
+            echo "  File head: ${FILE_HEAD}"
+
+            # Step 2 — apply any pending migrations
+            echo "==> Running: alembic upgrade head..."
+            docker compose ${COMPOSE_FILES} exec -T backend \
+              bash -c "cd /app && alembic upgrade head"
+
+            # Step 3 — verify DB is at the expected head
+            echo "==> Verifying DB revision..."
+            DB_REV=$(docker compose ${COMPOSE_FILES} exec -T backend \
+              bash -c "cd /app && alembic current 2>/dev/null" \
+              | grep -Eo '^[a-zA-Z0-9_]+' | head -1)
+            echo "  DB current: ${DB_REV:-<empty>}"
+
+            if [ -z "$DB_REV" ]; then
+              echo "ERROR: alembic current returned no revision — migration may have failed"
+              exit 1
+            fi
+
+            if [ "$DB_REV" != "$FILE_HEAD" ]; then
+              echo "FAILED: DB revision '${DB_REV}' does not match file head '${FILE_HEAD}'"
+              echo "        There may be unapplied migrations or a version mismatch."
+              exit 1
+            fi
+
+            echo "==> Migration verified: DB is at head '${DB_REV}'"
+            echo "── Migration complete ────────────────────────"
+          MIGRATEEOF
+
+      - name: Post-deploy health check
+        if: steps.guard.outputs.skip != 'true'
+        uses: ./.github/actions/health-check
+        with:
+          gcp_user:           ${{ secrets.GCP_USER }}
+          gcp_host:           ${{ secrets.GCP_HOST }}
+          compose_extra_file: ${{ inputs.compose_extra_file }}
+          brain_enabled:      ${{ inputs.brain_enabled }}
+          mkdocs_enabled:     ${{ inputs.mkdocs_enabled }}

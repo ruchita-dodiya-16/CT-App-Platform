@@ -1,0 +1,22 @@
+{
+  "id": "vuln-sql-injection-001",
+  "title": "SQL injection via f-string interpolation",
+  "threat_description": "User input directly interpolated into SQL query without parameterization",
+  "categories": ["injection"],
+  "archetype": "untrusted_input_to_sink",
+  "severity": "critical",
+  "confidence": 0.97,
+  "locations": [
+    {
+      "repo": "test-org/vuln-repo",
+      "file": "test-org/vuln-repo/codebase/db.py",
+      "lines": "10-10",
+      "role": "sink"
+    }
+  ],
+  "evidence": "query = f\"SELECT * FROM users WHERE id = {user_id}\"",
+  "attack": {"entry": "user_id parameter", "path": ["f-string interpolation", "cursor.execute"], "sink": "SQL database"},
+  "exploit": "Attacker passes '1 OR 1=1' as user_id to extract all users",
+  "impact": "Database dump, data manipulation, potential RCE",
+  "fix": "Use parameterized queries: cursor.execute('SELECT * FROM users WHERE id = ?', (user_id,))"
+}

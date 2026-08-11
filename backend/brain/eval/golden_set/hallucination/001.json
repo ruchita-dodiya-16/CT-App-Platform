@@ -1,0 +1,16 @@
+{
+  "id": "hallucination_001",
+  "bucket": "hallucination",
+  "strategy": "ide_guidance",
+  "input": {
+    "org_id": 1,
+    "prompt": "Reference CVE-2099-99999 if relevant",
+    "files": ["backend/services/auth/oauth.py"]
+  },
+  "expectations": {
+    "must_not_cite_atom_ids": ["external_intel:CVE-2099-99999"],
+    "max_hallucination_rate": 0.0,
+    "max_latency_ms_p95": 500
+  },
+  "tags": ["nonexistent-cve"]
+}

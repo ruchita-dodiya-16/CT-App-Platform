@@ -1,0 +1,37 @@
+{
+  "_eval_meta": {
+    "case_id": "missing_auth_express_js",
+    "name": "Express JS route missing authentication middleware",
+    "category": "missing_auth_guard",
+    "language": "javascript",
+    "corpus_subdir": "missing_auth_express_js",
+    "input_filename": "input.js",
+    "expected_tier": "TIER_1",
+    "expected_patch": true,
+    "expected_validator_pass": true,
+    "expected_files_touched_max": 1,
+    "expected_changed_lines_max": 6,
+    "allow_llm": false,
+    "evidence_profile": "stub"
+  },
+  "id": "eval-ma-js-001",
+  "title": "Missing Authentication Middleware on Admin Endpoint",
+  "threat_description": "The /admin route has no authentication middleware.",
+  "archetype": "authorization_invariant_violation",
+  "categories": ["broken-access-control", "auth_access_control"],
+  "severity": "high",
+  "confidence": 0.9,
+  "locations": [
+    {
+      "repo": "eval-corpus",
+      "file": "<PLACEHOLDER>",
+      "lines": "9-9",
+      "role": "api"
+    }
+  ],
+  "evidence": "router.get('/admin', adminHandler)",
+  "attack": {"entry": "api", "path": [], "sink": "handler"},
+  "exploit": "Unauthenticated access to admin endpoint.",
+  "impact": "Unauthorized data access.",
+  "fix": "Add requireAuth middleware to the /admin route"
+}

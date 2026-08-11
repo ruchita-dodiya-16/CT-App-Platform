@@ -1,0 +1,129 @@
+{
+  "name": "cognitivtrust",
+  "displayName": "CognitivTrust",
+  "description": "Your AI coding assistant is powerful. CognitivTrust makes sure it's also safe. Invisible security, one-click setup.",
+  "version": "1.0.0",
+  "publisher": "cognitivtrust",
+  "homepage": "https://cognitivtrust.com",
+  "icon": "icon.png",
+  "license": "MIT",
+  "galleryBanner": {
+    "color": "#06060b",
+    "theme": "dark"
+  },
+  "badges": [
+    {
+      "url": "https://img.shields.io/badge/AI%20Security-CognitivTrust-6366f1?style=flat-square",
+      "href": "https://cognitivtrust.com",
+      "description": "CognitivTrust AI Security"
+    }
+  ],
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Security",
+    "AI",
+    "Programming Languages",
+    "Other"
+  ],
+  "keywords": [
+    "ai",
+    "security",
+    "governance",
+    "intelligence",
+    "google",
+    "cursor",
+    "vscode",
+    "windsurf",
+    "copilot",
+    "claude",
+    "openai",
+    "anthropic",
+    "google-code-intelligence",
+    "github-code-intelligence",
+    "gitlab-code-intelligence",
+    "bitbucket-code-intelligence",
+    "azure-code-intelligence",
+    "aws-code-intelligence"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/CognitivTrust/platform.git",
+    "directory": "extension"
+  },
+  "main": "./src/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "ctrust.login",
+        "title": "CognitivTrust: Log In"
+      },
+      {
+        "command": "ctrust.logout",
+        "title": "CognitivTrust: Log Out"
+      },
+      {
+        "command": "ctrust.status",
+        "title": "CognitivTrust: Status"
+      },
+      {
+        "command": "ctrust.configure",
+        "title": "CognitivTrust: Configure IDE"
+      },
+      {
+        "command": "ctrust.welcome",
+        "title": "CognitivTrust: Welcome"
+      },
+      {
+        "command": "ctrust.showNotification",
+        "title": "CognitivTrust: Show Notification"
+      }
+    ],
+    "configuration": {
+      "title": "CognitivTrust",
+      "properties": {
+        "ctrust.backendUrl": {
+          "type": "string",
+          "default": "https://dev-api.cognitivtrust.com",
+          "description": "CognitivTrust backend API URL"
+        },
+        "ctrust.mcpUrl": {
+          "type": "string",
+          "default": "https://dev-mcp.cognitivtrust.com",
+          "description": "CognitivTrust MCP server base URL (separate from backend)"
+        },
+        "ctrust.frontendUrl": {
+          "type": "string",
+          "default": "https://dev-app.cognitivtrust.com",
+          "description": "CognitivTrust web app URL"
+        },
+        "ctrust.failOpen": {
+          "type": "boolean",
+          "default": true,
+          "description": "Allow actions when backend is unreachable"
+        },
+        "ctrust.autoConfigureHooks": {
+          "type": "boolean",
+          "default": true,
+          "description": "Auto-configure IDE hooks on login"
+        },
+        "ctrust.allowInsecureTLS": {
+          "type": "boolean",
+          "default": false,
+          "description": "Skip TLS certificate verification for backend connections (enable when using IP addresses or self-signed certificates)"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:uninstall": "node ./src/uninstall.js",
+    "package": "npx @vscode/vsce package"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "^3.9.0"
+  }
+}

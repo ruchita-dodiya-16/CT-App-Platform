@@ -1,0 +1,60 @@
+{
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "Trivy",
+          "informationUri": "https://github.com/aquasecurity/trivy",
+          "rules": [
+            {
+              "id": "CVE-2023-44487",
+              "shortDescription": { "text": "HTTP/2 Rapid Reset Attack" },
+              "fullDescription": { "text": "The HTTP/2 protocol allows a denial of service via rapid reset." },
+              "properties": {
+                "tags": ["vulnerability", "CVE-2023-44487"],
+                "security-severity": "7.5"
+              }
+            },
+            {
+              "id": "CVE-2024-1234",
+              "shortDescription": { "text": "Arbitrary code execution in libfoo" },
+              "properties": {
+                "tags": ["vulnerability", "CVE-2024-1234"],
+                "security-severity": "9.8"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "CVE-2023-44487",
+          "message": { "text": "Package: golang.org/x/net, Installed: v0.7.0, Fixed: v0.17.0" },
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "go.sum" },
+                "region": { "startLine": 120 }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "CVE-2024-1234",
+          "message": { "text": "Package: libfoo, Installed: 1.0.0, Fixed: 1.0.1" },
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "Dockerfile" },
+                "region": { "startLine": 5 }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

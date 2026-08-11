@@ -1,0 +1,56 @@
+# Optional OTEL Collector — on-demand local debug sink.
+#
+# This file is intentionally NOT included in docker-compose.dev.yml or
+# docker-compose.prod.yml. Spin it up only when you want to inspect raw
+# OTLP spans locally (e.g. when debugging without Logfire, or comparing
+# raw OTEL output with Logfire's enriched view).
+#
+# ── Usage ─────────────────────────────────────────────────────────────────
+#
+#  1. Start the collector:
+#       docker compose -f docker-compose.otel.yml up -d
+#
+#  2. Point the backend at it (.env):
+#       OBSERVABILITY_BACKEND=otel
+#       OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
+#
+#  3. Restart backend services:
+#       docker compose -f docker-compose.yml -f docker-compose.dev.yml \
+#         restart backend celery-worker celery-beat
+#
+#  4. Watch spans arrive:
+#       docker logs otel-collector -f
+#
+#  5. Stop when done:
+#       docker compose -f docker-compose.otel.yml down
+#       # Restore .env: OBSERVABILITY_BACKEND=logfire, remove OTEL_EXPORTER_OTLP_ENDPOINT
+#       # Restart backend services again.
+#
+# ── Logfire mirroring (optional) ──────────────────────────────────────────
+#  Set LOGFIRE_TOKEN in .env to also forward spans to Logfire cloud while
+#  the collector is running — lets you see both raw OTLP and enriched
+#  Logfire views at the same time.
+#
+# ── Network ───────────────────────────────────────────────────────────────
+#  Joins the existing `appnet` network created by docker-compose.yml
+#  so the backend containers can reach otel-collector by hostname.
+
+services:
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.97.0
+    container_name: otel-collector
+    command: ["--config=/etc/otel-collector-config.yaml"]
+    volumes:
+      - ./otel-collector-config.yaml:/etc/otel-collector-config.yaml:ro
+    # No host ports — all platform services reach the collector by hostname
+    # within appnet: OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
+    # SSH tunnel if you need host access: ssh -L 4317:localhost:4317 user@host
+    environment:
+      LOGFIRE_TOKEN: ${LOGFIRE_TOKEN:-}
+    restart: unless-stopped
+    networks:
+      - appnet
+
+networks:
+  appnet:
+    name: appnet

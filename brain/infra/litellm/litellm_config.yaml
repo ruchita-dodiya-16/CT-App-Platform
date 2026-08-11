@@ -1,0 +1,200 @@
+# =============================================================================
+# LiteLLM proxy config. ADR-008: only this proxy holds provider keys.
+# Routing: Anthropic primary (Sonnet generator, Haiku critic),
+#          OpenAI fallback, vLLM air-gapped placeholder.
+# Per-org daily $ cap enforced.
+# =============================================================================
+
+model_list:
+  # ---------- Anthropic (primary) ------------------------------------------
+  - model_name: brain-generator
+    litellm_params:
+      model: anthropic/claude-sonnet-4-20250514
+      api_key: os.environ/ANTHROPIC_API_KEY
+      timeout: 30
+      max_retries: 2
+    model_info:
+      mode: chat
+
+  - model_name: brain-critic
+    litellm_params:
+      model: anthropic/claude-haiku-4-5-20251001
+      api_key: os.environ/ANTHROPIC_API_KEY
+      timeout: 15
+      max_retries: 2
+
+  - model_name: brain-refiner
+    litellm_params:
+      model: anthropic/claude-sonnet-4-20250514
+      api_key: os.environ/ANTHROPIC_API_KEY
+      timeout: 30
+
+  # ---------- OpenAI (fallback) --------------------------------------------
+  - model_name: brain-generator-fallback
+    litellm_params:
+      model: openai/gpt-4o-2024-11-20
+      api_key: os.environ/OPENAI_API_KEY
+      timeout: 30
+
+  - model_name: brain-critic-fallback
+    litellm_params:
+      model: openai/gpt-4o-mini
+      api_key: os.environ/OPENAI_API_KEY
+      timeout: 15
+
+  # ---------- Voyage embedder ----------------------------------------------
+  - model_name: brain-embedder-voyage
+    litellm_params:
+      model: voyage/voyage-code-3
+      api_key: os.environ/VOYAGE_API_KEY
+      timeout: 10
+
+  # ---------- vLLM air-gapped placeholder ----------------------------------
+  # Customers running on-prem swap this with their vLLM endpoint.
+  - model_name: brain-generator-airgapped
+    litellm_params:
+      model: openai/Qwen/Qwen2.5-72B-Instruct
+      api_base: os.environ/VLLM_BASE_URL
+      api_key: os.environ/VLLM_API_KEY
+      timeout: 60
+
+  # ==========================================================================
+  # PLATFORM AI RUNTIME ALIASES
+  # Used by backend/ai_runtime/ (llm_profiles.yaml default profile).
+  # Maps platform-neutral alias names to concrete provider models.
+  # See config/llm_profiles.yaml for the full alias catalog.
+  # ==========================================================================
+
+  # Platform reasoner — complex reasoning, orchestration, threat modeling
+  - model_name: platform-agent-reasoner
+    litellm_params:
+      model: anthropic/claude-sonnet-4-20250514
+      api_key: os.environ/ANTHROPIC_API_KEY
+      timeout: 120
+      max_retries: 2
+    model_info:
+      mode: chat
+      supports_function_calling: true
+
+  # Platform reasoner fallback
+  - model_name: platform-agent-reasoner-fallback
+    litellm_params:
+      model: openai/gpt-4o-2024-11-20
+      api_key: os.environ/OPENAI_API_KEY
+      timeout: 120
+    model_info:
+      mode: chat
+      supports_function_calling: true
+
+  # Platform fast agent — sub-agents, classification, quick tasks
+  - model_name: platform-agent-fast
+    litellm_params:
+      model: anthropic/claude-haiku-4-5-20251001
+      api_key: os.environ/ANTHROPIC_API_KEY
+      timeout: 60
+      max_retries: 2
+    model_info:
+      mode: chat
+      supports_function_calling: true
+
+  # Platform fast agent fallback
+  - model_name: platform-agent-fast-fallback
+    litellm_params:
+      model: openai/gpt-4o-mini
+      api_key: os.environ/OPENAI_API_KEY
+      timeout: 60
+    model_info:
+      mode: chat
+      supports_function_calling: true
+
+  # Platform verifier — deterministic verification, structured JSON output
+  - model_name: platform-verifier
+    litellm_params:
+      model: anthropic/claude-sonnet-4-20250514
+      api_key: os.environ/ANTHROPIC_API_KEY
+      timeout: 120
+      max_retries: 2
+    model_info:
+      mode: chat
+      supports_function_calling: true
+
+  # Platform patch generator — AutoFix code generation
+  - model_name: platform-patch-generator
+    litellm_params:
+      model: anthropic/claude-sonnet-4-20250514
+      api_key: os.environ/ANTHROPIC_API_KEY
+      timeout: 120
+      max_retries: 2
+    model_info:
+      mode: chat
+      supports_function_calling: true
+
+  # Platform context vision — multimodal PDF/image OCR (Context Pack Builder)
+  - model_name: platform-context-vision
+    litellm_params:
+      model: gemini/gemini-2.5-flash
+      api_key: os.environ/GEMINI_API_KEY
+      timeout: 180
+      max_retries: 1
+    model_info:
+      mode: chat
+      supports_vision: true
+
+  # Platform context vision fallback
+  - model_name: platform-context-vision-fallback
+    litellm_params:
+      model: anthropic/claude-3-5-haiku-latest
+      api_key: os.environ/ANTHROPIC_API_KEY
+      timeout: 180
+    model_info:
+      mode: chat
+      supports_vision: true
+
+  # Platform embedding — code/doc semantic search
+  - model_name: platform-embedding
+    litellm_params:
+      model: voyage/voyage-code-3
+      api_key: os.environ/VOYAGE_API_KEY
+      timeout: 30
+    model_info:
+      mode: embedding
+
+router_settings:
+  routing_strategy: simple-shuffle
+  fallbacks:
+    - brain-generator: [brain-generator-fallback, brain-generator-airgapped]
+    - brain-critic: [brain-critic-fallback]
+    - brain-refiner: [brain-generator-fallback]
+    # Platform alias fallbacks
+    - platform-agent-reasoner: [platform-agent-reasoner-fallback]
+    - platform-agent-fast: [platform-agent-fast-fallback]
+    - platform-context-vision: [platform-context-vision-fallback]
+  num_retries: 2
+  timeout: 30
+  context_window_fallbacks:
+    - brain-generator: [brain-generator-fallback]
+    - platform-agent-reasoner: [platform-agent-reasoner-fallback]
+
+litellm_settings:
+  drop_params: true
+  set_verbose: false
+  json_logs: true
+  cache: false  # we cache at the assembler layer; double-cache hides invalidation
+  request_timeout: 60
+  # Langfuse callbacks only when LANGFUSE_PUBLIC_KEY is set; otherwise omit to
+  # prevent startup errors when Langfuse is not running.
+  success_callback: ["langfuse"]
+  failure_callback: ["langfuse"]
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+  # Per-org daily USD cap; enforced by LiteLLM team-budget feature.
+  max_budget: 50
+  budget_duration: 24h
+  alerting_threshold: 0.8
+
+# Langfuse tracing (set LANGFUSE_* env to enable).
+environment_variables:
+  LANGFUSE_HOST: os.environ/LANGFUSE_HOST
+  LANGFUSE_PUBLIC_KEY: os.environ/LANGFUSE_PUBLIC_KEY
+  LANGFUSE_SECRET_KEY: os.environ/LANGFUSE_SECRET_KEY

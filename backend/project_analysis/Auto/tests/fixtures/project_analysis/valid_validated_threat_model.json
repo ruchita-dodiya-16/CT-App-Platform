@@ -1,0 +1,59 @@
+{
+  "metadata": {
+    "generated_at": "2026-06-04T00:00:00Z",
+    "repositories": [{"name": "test-org/test-repo", "commit": "abc1234"}],
+    "total_findings": 2
+  },
+  "findings": [
+    {
+      "title": "Hardcoded API key in authentication module",
+      "threat_description": "An API key is hardcoded directly in the source code",
+      "categories": ["secrets_management"],
+      "archetype": "runtime_exposure_mismatch",
+      "severity": "high",
+      "confidence": 0.92,
+      "locations": [
+        {
+          "repo": "test-org/test-repo",
+          "file": "test-repo/codebase/src/auth.py",
+          "lines": "10-10",
+          "role": "sink"
+        }
+      ],
+      "evidence": "API_KEY = 'sk-hardcoded-value-abc123'",
+      "attack": {
+        "entry": "Source code repository access",
+        "path": ["developer reads code", "extracts credential"],
+        "sink": "API_KEY variable"
+      },
+      "exploit": "Attacker with code access reads hardcoded secret",
+      "impact": "Full API access using stolen credential",
+      "fix": "Move API_KEY to environment variable using os.getenv('API_KEY')"
+    },
+    {
+      "title": "Wildcard CORS configuration allows any origin",
+      "threat_description": "CORS policy allows requests from all origins",
+      "categories": ["configuration"],
+      "archetype": "runtime_exposure_mismatch",
+      "severity": "medium",
+      "confidence": 0.85,
+      "locations": [
+        {
+          "repo": "test-org/test-repo",
+          "file": "test-repo/codebase/src/app.py",
+          "lines": "5-7",
+          "role": "sink"
+        }
+      ],
+      "evidence": "allow_origins=['*']",
+      "attack": {
+        "entry": "Cross-origin request from attacker domain",
+        "path": ["attacker sends XHR", "server responds with CORS headers"],
+        "sink": "CORS middleware"
+      },
+      "exploit": "Cross-site request forgery via wildcard CORS",
+      "impact": "Credential theft or CSRF attacks from any domain",
+      "fix": "Restrict CORS origins to known domains via CORS_ALLOWED_ORIGINS env var"
+    }
+  ]
+}

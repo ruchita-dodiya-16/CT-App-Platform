@@ -1,0 +1,17 @@
+---
+# PR Analysis Run: COMP-447 — SOC2 Audit Remediation (HMDA masking + TTL hardening)
+
+id: pr_comp447_remediation
+repo_full_name: "closingdesk/compliance-engine"
+repo_name: "compliance-engine"
+pr_number: 148
+pr_title: "fix(COMP-447): HMDA data masking and signed-URL TTL hardening"
+branch_name: "feat/COMP-447-hmda-data-masking"
+feature_tag: COMP-447
+status: completed
+linked_session_ids:
+  - priya_comp447_s1
+description: >
+  Closes audit findings COMP-447-F2 (signed URL TTL) and COMP-447-F7
+  (HMDA field masking).  One monitor warn on synthetic test SSN resolved
+  with inline comment.

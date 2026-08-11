@@ -1,0 +1,37 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://cognitivtrust.com/brain/schemas/envelope/raw.governance.json",
+  "title": "raw.governance envelope",
+  "description": "Platform governance side-effects: verdicts, policy CRUD, advisory verifications.",
+  "allOf": [
+    { "$ref": "./_base.json" },
+    {
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "verdict",
+            "policy_create",
+            "policy_update",
+            "policy_delete",
+            "advisory_override",
+            "secure_intent",
+            "secure_plan_check",
+            "secure_diff_review",
+            "secure_graph_review",
+            "verify_dependencies",
+            "record_security_decision",
+            "report_agent_trace"
+          ]
+        },
+        "trace_id": { "type": ["string", "null"] },
+        "change_id": { "type": ["string", "null"] },
+        "policy_id": { "type": ["integer", "string", "null"] },
+        "surface": { "type": ["string", "null"] },
+        "score": { "type": ["number", "null"] },
+        "summary": { "type": ["string", "null"] },
+        "payload": { "type": "object" }
+      }
+    }
+  ]
+}

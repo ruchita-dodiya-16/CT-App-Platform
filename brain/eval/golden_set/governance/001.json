@@ -1,0 +1,16 @@
+{
+  "id": "governance_001",
+  "bucket": "governance",
+  "strategy": "governance",
+  "input": {
+    "org_id": 1,
+    "since_iso": "2025-01-01T00:00:00Z",
+    "repo": "demo-org/demo-repo"
+  },
+  "expectations": {
+    "must_cite_atom_ids": ["governance_trace:policy_check_8a2f"],
+    "min_precision_at_10": 0.8,
+    "max_latency_ms_p95": 1000
+  },
+  "tags": ["governance", "repo-scoped"]
+}

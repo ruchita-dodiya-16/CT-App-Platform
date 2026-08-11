@@ -1,0 +1,64 @@
+{
+  "plugin_id": "atlassian_forge",
+  "display_name": "Atlassian (Jira + Confluence)",
+  "description": "Connect Jira and Confluence via Atlassian Forge for bot-user identity, or via OAuth service account or Data Center PAT.",
+  "category": "platform",
+  "icon_url": "/static/plugin-icons/atlassian.svg",
+  "color": "#0052CC",
+  "icon_needs_light_bg": true,
+  "order": 10,
+  "status": "available",
+  "admin_required": true,
+  "admin_note": "Requires Jira/Confluence admin privileges to install the Forge app and grant permissions.",
+  "capabilities": ["app_install", "webhooks", "oauth"],
+  "credential_type": "forge_system_token",
+  "supports_refresh": false,
+  "connect_flow": { "type": "none" },
+  "connect_flows": {
+    "cloud": {
+      "type": "app_install",
+      "button_label": "Install Forge App",
+      "admin_warning": {
+        "title": "Jira / Confluence admin required",
+        "message": "You need Jira Site Admin and Confluence Space Admin permissions to install the Forge app."
+      }
+    },
+    "on_prem": {
+      "type": "form",
+      "submit_label": "Connect Data Center",
+      "test_connection": true,
+      "fields": [
+        { "key": "instance_url", "label": "Instance URL", "type": "url", "required": true, "placeholder": "https://jira.company.com" },
+        {
+          "key": "pat",
+          "label": "Personal Access Token",
+          "type": "password",
+          "secret": true,
+          "required": true,
+          "help": "Generate a PAT in Jira: Profile menu → Personal Access Tokens. Use a dedicated service account."
+        },
+        {
+          "key": "products",
+          "label": "Products",
+          "type": "select",
+          "required": true,
+          "options": [
+            { "value": "both", "label": "Jira + Confluence" },
+            { "value": "jira", "label": "Jira only" },
+            { "value": "confluence", "label": "Confluence only" }
+          ]
+        },
+        { "key": "default_project_key", "label": "Default Jira Project Key (optional)", "type": "text" },
+        { "key": "default_space_key", "label": "Default Confluence Space Key (optional)", "type": "text" }
+      ]
+    }
+  },
+  "setup_sections": [
+    { "type": "app_installations" },
+    { "type": "checklist" }
+  ],
+  "setup_sections_by_mode": {
+    "cloud": [{ "type": "app_installations" }, { "type": "checklist" }],
+    "on_prem": [{ "type": "byo_setup_guide" }, { "type": "checklist" }]
+  }
+}

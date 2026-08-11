@@ -1,0 +1,1 @@
+"""Atom decay loops."""

@@ -1,0 +1,33 @@
+{
+  "_comment": "Baseline metrics for the AutoFix D2-T5 golden corpus (10 cases). Update after intentional improvements by calling harness.baseline.write_baseline().",
+  "total_cases": 10,
+  "passed_cases": 10,
+  "failed_cases": 0,
+  "skipped_cases": 0,
+  "error_cases": 0,
+  "patch_generation_rate": 0.4,
+  "patch_apply_success_rate": 1.0,
+  "validation_pass_rate": 0.4,
+  "syntax_valid_rate": 1.0,
+  "tier_distribution": {
+    "TIER_1": 4,
+    "TIER_2": 0,
+    "TIER_3": 6
+  },
+  "category_distribution": {
+    "hardcoded_secret": 2,
+    "invalid_syntax": 1,
+    "missing_auth_guard": 3,
+    "safe_noop": 4
+  },
+  "failure_reason_counts": {},
+  "avg_changed_lines": 2.0,
+  "p95_changed_lines": 4.0,
+  "llm_usage_count": 0,
+  "watchdog_revert_rate": null,
+  "duration_ms_total": 0,
+  "metadata": {
+    "watchdog_note": "watchdog component not yet implemented",
+    "_baseline_note": "Tolerances: rates may not drop; syntax_valid_rate must stay at 1.0; p95_changed_lines may grow by at most 5 lines."
+  }
+}

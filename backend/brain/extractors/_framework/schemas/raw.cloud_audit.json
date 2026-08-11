@@ -1,0 +1,32 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://cognitivtrust.com/brain/schemas/envelope/raw.cloud_audit.json",
+  "title": "raw.cloud_audit envelope",
+  "description": "Cloud audit-log events: AWS CloudTrail, GCP Audit Logs, Azure Activity Log, Okta system logs.",
+  "allOf": [
+    { "$ref": "./_base.json" },
+    {
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "access_grant_created",
+            "access_grant_revoked",
+            "jit_access_elevated",
+            "jit_access_expired",
+            "permission_request_created",
+            "permission_request_decided"
+          ]
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "principal": { "type": "string" },
+            "resource_kind": { "type": "string" },
+            "resource_id": { "type": "string" }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+**/.git/**
+**/node_modules/**
+**/.vscode/**
+*.map
+.gitignore
+.npmignore
+
+# Tests and mock runtime artefacts — not shipped to end users
+tests/**
+
+# npm packaging artefacts
+*.tgz
+*.vsix

@@ -1,0 +1,186 @@
+# =============================================================================
+# Redpanda topic plan. Apply via brain/tools/seed_redpanda_topics.py
+# (or `rpk topic create` from a one-shot init container).
+#
+# Defaults: partitions=3, replication=1 (dev). Overridden per-topic where
+# higher partition count buys ordering / fan-out.
+# Retention: raw.* = 7d (replay-from-bus possible within a week);
+# atoms.*    = 30d  (linkers can rebuild within a month).
+# =============================================================================
+
+defaults:
+  partitions: 3
+  replication: 1
+  cleanup_policy: delete
+  retention_ms: 604800000   # 7 days
+  segment_ms: 86400000      # 1 day
+
+topics:
+  # -------------- raw.* (one per source) ----------------------------------
+  - name: raw.git
+    partitions: 6
+    retention_ms: 604800000
+    description: "GitHub + ADO + GitLab webhooks; key=org_id"
+
+  - name: raw.ado
+    partitions: 3
+    retention_ms: 604800000
+
+  - name: raw.ide
+    partitions: 6
+    retention_ms: 604800000
+    description: "Cursor / Claude Code / Antigravity hook events"
+
+  - name: raw.pa
+    partitions: 3
+    retention_ms: 604800000
+    description: "Project Analysis pipeline output"
+
+  - name: raw.chat
+    partitions: 3
+    retention_ms: 604800000
+
+  - name: raw.ticket
+    partitions: 3
+
+  - name: raw.docs
+    partitions: 3
+
+  - name: raw.runtime
+    partitions: 3
+    description: "Sentry / PagerDuty / runtime collector — V1 via generic"
+
+  - name: raw.scan
+    partitions: 3
+    description: "Snyk / SonarQube / Semgrep — V1 via generic"
+
+  - name: raw.intel
+    partitions: 3
+    description: "All 12 external public feeds (NVD, GHSA, MITRE, EPSS, ...)"
+
+  - name: raw.generic
+    partitions: 3
+    description: "Generic connector framework (per-config-id key)"
+
+  - name: raw.dlq
+    partitions: 1
+    retention_ms: 1209600000   # 14 days
+
+  # -------------- atoms.<type> (one per atom type) -------------------------
+  # Key = org_id so all atoms for one tenant land on the same partition;
+  # this keeps the change_edge_linker's per-Change updates ordered.
+  - name: atoms.code
+    partitions: 6
+    retention_ms: 2592000000   # 30 days
+  - name: atoms.function
+    partitions: 6
+    retention_ms: 2592000000
+  - name: atoms.import
+    partitions: 3
+    retention_ms: 2592000000
+  - name: atoms.repo
+    partitions: 3
+    retention_ms: 2592000000
+  - name: atoms.service
+    partitions: 3
+    retention_ms: 2592000000
+  - name: atoms.data_store
+    partitions: 3
+    retention_ms: 2592000000
+  - name: atoms.trust_boundary
+    partitions: 3
+    retention_ms: 2592000000
+  - name: atoms.threat
+    partitions: 6
+    retention_ms: 2592000000
+  - name: atoms.cwe
+    partitions: 1
+    retention_ms: 7776000000   # 90 days
+  - name: atoms.mitre_technique
+    partitions: 1
+    retention_ms: 7776000000
+  - name: atoms.mitre_capec
+    partitions: 1
+    retention_ms: 7776000000
+  - name: atoms.mitre_atlas
+    partitions: 1
+    retention_ms: 7776000000
+  - name: atoms.mitre_d3fend
+    partitions: 1
+    retention_ms: 7776000000
+  - name: atoms.exploitability
+    partitions: 1
+    retention_ms: 7776000000
+  - name: atoms.known_exploited
+    partitions: 1
+    retention_ms: 7776000000
+  - name: atoms.attack_pattern
+    partitions: 1
+    retention_ms: 7776000000
+  - name: atoms.adversarial_ai
+    partitions: 1
+    retention_ms: 7776000000
+  - name: atoms.defensive_technique
+    partitions: 1
+    retention_ms: 7776000000
+  - name: atoms.policy
+    partitions: 3
+    retention_ms: 7776000000
+  - name: atoms.compliance_framework
+    partitions: 1
+    retention_ms: 7776000000
+  - name: atoms.governance_trace
+    partitions: 6
+    retention_ms: 2592000000
+  - name: atoms.decision
+    partitions: 6
+    retention_ms: 2592000000
+  - name: atoms.review
+    partitions: 3
+    retention_ms: 2592000000
+  - name: atoms.merge
+    partitions: 3
+    retention_ms: 2592000000
+  - name: atoms.person
+    partitions: 3
+    retention_ms: 7776000000
+  - name: atoms.team
+    partitions: 1
+    retention_ms: 7776000000
+  - name: atoms.agent
+    partitions: 6
+    retention_ms: 2592000000
+  - name: atoms.intent
+    partitions: 6
+    retention_ms: 2592000000
+  - name: atoms.ide_prompt
+    partitions: 6
+    retention_ms: 2592000000
+  - name: atoms.discussion
+    partitions: 3
+    retention_ms: 2592000000
+  - name: atoms.external_intel
+    partitions: 3
+    retention_ms: 7776000000
+  - name: atoms.change
+    partitions: 6
+    retention_ms: 2592000000
+  - name: atoms.feedback
+    partitions: 3
+    retention_ms: 2592000000
+  - name: atoms.incident
+    partitions: 3
+    retention_ms: 2592000000
+  - name: atoms.dependency
+    partitions: 3
+    retention_ms: 2592000000
+
+  # -------------- atoms.verification (addendum §1.4 #8) --------------------
+  - name: atoms.verification
+    partitions: 6
+    retention_ms: 2592000000
+
+  # -------------- staging (generic-connector dry-run, ADR-011) -------------
+  - name: raw.generic.staging
+    partitions: 1
+    retention_ms: 86400000     # 1 day

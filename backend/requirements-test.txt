@@ -1,0 +1,24 @@
+# Testing dependencies for unified identity system
+
+# Ephemeral Postgres for pytest (optional; PYTEST_EPHEMERAL_POSTGRES=0 to skip)
+testcontainers[postgres]>=4.7.0
+
+# Core testing framework
+pytest==7.4.3
+pytest-asyncio==0.21.1
+pytest-cov==4.1.0
+pytest-timeout==2.3.1
+
+# HTTP testing (must match httpx pin in requirements.txt for pip -r both)
+httpx==0.28.1
+
+# Test fixtures and mocking
+pytest-mock==3.12.0
+faker==20.0.3
+
+# Code quality
+ruff~=0.15.10
+
+# bcrypt backend for passlib (must be installed even when main requirements
+# are already present, because the test venv may not have it).
+bcrypt==4.2.1

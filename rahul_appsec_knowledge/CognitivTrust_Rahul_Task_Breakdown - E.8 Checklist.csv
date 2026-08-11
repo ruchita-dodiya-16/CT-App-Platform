@@ -1,0 +1,51 @@
+Domain,Category,Check ID,Check,Description,Risk Level,Example,Remediation
+Authentication,Identity Management,AUTH-01,Default Credentials,Are default or weak credentials prevented?,Critical,admin/admin,"Enforce strong password policy, MFA"
+Authentication,Identity Management,AUTH-02,Password Policy,Are strong password rules enforced?,High,Short/simple passwords,"Minimum length, complexity, rotation"
+Authentication,Session Management,AUTH-03,Session Timeout,Are sessions expired after inactivity?,High,Never expiring session,Implement idle/session timeout
+Authentication,Session Management,AUTH-04,Session Fixation,Is session ID regenerated after login?,High,Same session before/after login,Regenerate session ID
+Authentication,Session Management,AUTH-05,Secure Cookies,"Are cookies marked HttpOnly, Secure?",High,Cookies accessible via JS,Set secure cookie flags
+Authentication,MFA,AUTH-06,MFA Enforcement,Is MFA implemented for sensitive actions?,Critical,Single factor login,Enable MFA
+Authorization,Access Control,AUTHZ-01,IDOR,Are object-level checks enforced?,Critical,Accessing others' data,Validate ownership on backend
+Authorization,Access Control,AUTHZ-02,RBAC/ABAC,Are roles/attributes enforced?,High,Normal user accessing admin APIs,Implement RBAC/ABAC
+Authorization,Access Control,AUTHZ-03,Privilege Escalation,Can users elevate privileges?,Critical,Role change via request,Enforce server-side checks
+Authorization,Access Control,AUTHZ-04,Missing Authorization,Are APIs missing authorization checks?,Critical,Public sensitive APIs,Add middleware enforcement
+Input Validation,Data Validation,INP-01,Server-side Validation,Is all input validated server-side?,Critical,Client-side only validation,Validate backend
+Input Validation,Injection,INP-02,SQL Injection,Any dynamic query construction?,Critical,String concatenation SQL,Use parameterized queries
+Input Validation,Injection,INP-03,Command Injection,System commands from input?,Critical,Runtime.exec(user input),Sanitize/avoid shell calls
+Input Validation,Injection,INP-04,NoSQL Injection,Improper NoSQL queries?,High,Unvalidated JSON queries,Validate query structure
+Input Validation,Output Encoding,INP-05,XSS,Is output encoded properly?,High,<script>alert(1)</script>,Use encoding libraries
+Input Validation,File Handling,INP-06,File Upload,Are file types validated?,High,Upload .php file,"Restrict file types, scan files"
+Business Logic,Workflow,LOGIC-01,Workflow Bypass,Can steps be skipped?,Critical,Skipping payment,Server-side enforcement
+Business Logic,Workflow,LOGIC-02,Sequence Enforcement,Is action order validated?,High,Checkout before cart,Validate flow logic
+Business Logic,Integrity,LOGIC-03,Client-side Trust,Is business logic trusted from client?,Critical,Price sent by client,Recalculate server-side
+Business Logic,Abuse,LOGIC-04,Rate Limiting,Are APIs rate-limited?,High,OTP brute force,Add rate limiting
+Business Logic,Abuse,LOGIC-05,Replay Attacks,Are duplicate requests prevented?,High,Reusing payment request,Use nonce/idempotency keys
+Business Logic,Financial,LOGIC-06,Pricing Manipulation,Can pricing be altered?,Critical,Changing price in request,Validate pricing backend
+Microservices,Service Security,MS-01,Service Authentication,Are services authenticated?,Critical,Open internal APIs,Use mTLS/token auth
+Microservices,Trust Model,MS-02,Zero Trust,Is implicit trust avoided?,High,Internal calls without validation,Validate all requests
+Microservices,Data Exposure,MS-03,Data Leakage,Are services exposing sensitive data?,High,Debug endpoints,Restrict responses
+Microservices,API Gateway,MS-04,Gateway Enforcement,Is gateway enforcing controls?,High,Bypassing gateway,Enforce gateway policies
+API Security,API Design,API-01,Authentication Missing,Are APIs protected?,Critical,Public APIs,Enforce auth
+API Security,API Design,API-02,Schema Validation,Is request schema validated?,High,Malformed JSON accepted,Use schema validation
+API Security,API Design,API-03,Excessive Data Exposure,Is too much data returned?,High,Return full user object,Return minimal data
+API Security,API Abuse,API-04,Rate Limiting,Missing API throttling?,High,Unlimited API calls,Add throttling
+Data Security,Encryption,DATA-01,Data at Rest,Is data encrypted at rest?,Critical,Plaintext storage,Use AES-256
+Data Security,Encryption,DATA-02,Data in Transit,Is TLS enforced?,Critical,HTTP traffic,Use HTTPS/TLS 1.2+
+Data Security,Sensitive Data,DATA-03,Sensitive Logging,Is sensitive data logged?,High,Logging passwords/tokens,Mask logs
+Data Security,Key Management,DATA-04,Key Storage,Are keys securely stored?,Critical,Hardcoded keys,Use KMS/Vault
+Error Handling,Error Management,ERR-01,Error Disclosure,Are stack traces exposed?,Medium,Detailed errors,Return generic messages
+Error Handling,Error Management,ERR-02,Debug Info,Is debug info exposed?,Medium,Debug logs in prod,Disable debug
+Configuration,Secure Config,CONF-01,Hardcoded Secrets,Secrets in code?,Critical,API keys in repo,Use secret manager
+Configuration,Secure Config,CONF-02,Insecure Defaults,Are defaults insecure?,High,Debug enabled,Harden configs
+Dependencies,Supply Chain,DEP-01,Vulnerable Libraries,Outdated libraries?,High,Old vulnerable version,Update dependencies
+Dependencies,Supply Chain,DEP-02,Typosquatting Risks,Untrusted packages used?,Medium,Malicious npm package,Use trusted sources
+Logging & Monitoring,Logging,LOG-01,Audit Logs,Are actions logged?,Medium,No audit trail,Enable logging
+Logging & Monitoring,Monitoring,LOG-02,Alerting,Are alerts configured?,Medium,No anomaly alerts,Integrate SIEM
+Cryptography,Crypto Usage,CRYPTO-01,Weak Algorithms,Weak crypto used?,Critical,MD5/SHA1,Use strong algorithms
+Cryptography,Crypto Usage,CRYPTO-02,Randomness,Is secure RNG used?,High,Math.random(),Use cryptographic RNG
+Cloud Security,Cloud Config,CLOUD-01,Public Exposure,Are resources public?,Critical,Public S3 bucket,Restrict access
+Cloud Security,IAM,CLOUD-02,Overprivileged IAM,Excess permissions?,High,Admin roles everywhere,Least privilege
+CI/CD,DevSecOps,CICD-01,Secrets in Pipeline,Secrets exposed in CI/CD?,Critical,Secrets in logs,Use secure variables
+CI/CD,DevSecOps,CICD-02,Security Scans,Are scans integrated?,High,No SAST/DAST,Add security tools
+Client Security,Frontend,CLIENT-01,Sensitive Data Exposure,Is sensitive data in frontend?,High,Tokens in JS,Store securely
+Client Security,Storage,CLIENT-02,Local Storage Risks,Is local storage misused?,Medium,Tokens in localStorage,Use secure cookies

@@ -1,0 +1,65 @@
+{
+  "plugin_id": "azure_devops",
+  "display_name": "Azure DevOps",
+  "description": "Azure Repos, Pipelines, and Boards integration",
+  "category": "version_control",
+  "icon_url": "/static/plugin-icons/azure_devops.svg",
+  "color": "#0078D7",
+  "icon_needs_light_bg": true,
+  "order": 20,
+  "status": "available",
+  "admin_required": true,
+  "admin_note": "Requires Project Collection Administrator or service-hook permissions in Azure DevOps.",
+  "capabilities": ["oauth", "webhooks", "fetch_repos", "fetch_branches", "clone_repo", "fetch_file_content", "fetch_repo_tree", "fetch_files_batch", "verify_token"],
+  "credential_type": "oauth",
+  "supports_refresh": true,
+  "connect_flow": {
+    "type": "oauth",
+    "button_label": "Connect with Microsoft",
+    "button_icon": "external_link"
+  },
+  "connect_flows": {
+    "cloud": {
+      "type": "oauth",
+      "button_label": "Connect with Microsoft",
+      "button_icon": "external_link"
+    },
+    "on_prem": {
+      "type": "form",
+      "submit_label": "Connect with PAT",
+      "test_connection": true,
+      "fields": [
+        {
+          "key": "pat",
+          "label": "Azure DevOps Personal Access Token",
+          "type": "password",
+          "secret": true,
+          "required": true,
+          "help": "Full-access PAT or one with Code (Read), Build (Read), Service Hooks (Read & Write), and Project (Read) scopes."
+        },
+        {
+          "key": "organization",
+          "label": "Organization name",
+          "type": "text",
+          "required": true,
+          "placeholder": "contoso",
+          "help": "Your Azure DevOps organization name (from dev.azure.com/{org})."
+        }
+      ]
+    }
+  },
+  "setup_sections_by_mode": {
+    "cloud": [{ "type": "scopes" }, { "type": "repositories" }],
+    "on_prem": [{ "type": "byo_setup_guide" }, { "type": "repositories" }]
+  },
+  "scopes_display": [
+    { "scope": "vso.code", "description": "Read access to source code and branches" },
+    { "scope": "vso.build", "description": "Read access to build pipelines and results" },
+    { "scope": "vso.hooks_write", "description": "Create and manage service hook subscriptions" },
+    { "scope": "vso.project", "description": "Read access to projects and teams" }
+  ],
+  "setup_sections": [
+    { "type": "scopes" },
+    { "type": "repositories" }
+  ]
+}

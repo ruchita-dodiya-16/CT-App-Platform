@@ -1,0 +1,99 @@
+app:
+  id: ari:cloud:ecosystem::app/485c847b-e222-4b74-83bb-f222c81f6318
+  runtime:
+    name: nodejs24.x
+
+remotes:
+  - key: cognitivtrust
+    baseUrl: https://peculiar-unzip-silencer.ngrok-free.dev/api
+    # Development tunnel (ngrok). Update this + external.fetch.backend when the URL changes, then redeploy.
+
+modules:
+  trigger:
+    - key: jira-issue-events
+      endpoint: wh-main
+      events:
+        - avi:jira:created:issue
+        - avi:jira:updated:issue
+        - avi:jira:deleted:issue
+
+    - key: jira-comment-events
+      endpoint: wh-main
+      events:
+        - avi:jira:commented:issue
+        - avi:jira:deleted:comment
+
+    - key: jira-sprint-events
+      endpoint: wh-main
+      events:
+        - avi:jira-software:created:sprint
+        - avi:jira-software:updated:sprint
+
+    - key: confluence-page-events
+      endpoint: wh-main
+      events:
+        - avi:confluence:created:page
+        - avi:confluence:updated:page
+        - avi:confluence:deleted:page
+
+    - key: confluence-blog-events
+      endpoint: wh-main
+      events:
+        - avi:confluence:created:blogpost
+
+    - key: confluence-comment-events
+      endpoint: wh-main
+      events:
+        - avi:confluence:created:comment
+
+    - key: forge-lifecycle
+      endpoint: wh-main
+      events:
+        - avi:forge:installed:app
+        - avi:forge:upgraded:app
+
+  scheduledTrigger:
+    - key: forge-heartbeat
+      endpoint: wh-heartbeat
+      interval: hour
+
+  endpoint:
+    - key: wh-main
+      remote: cognitivtrust
+      route:
+        path: /v1/plugins/atlassian_forge/webhooks
+      auth:
+        appSystemToken:
+          enabled: true
+
+    - key: wh-heartbeat
+      remote: cognitivtrust
+      route:
+        path: /v1/plugins/atlassian_forge/webhooks
+      auth:
+        appSystemToken:
+          enabled: true
+
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+    - manage:jira-webhook
+    - read:confluence-content.all
+    - read:confluence-content.summary
+    - write:confluence-content
+    - read:confluence-user
+    - read:confluence-space.summary
+    - read:confluence-groups
+    # Confluence REST v2 granular scopes
+    - read:space:confluence
+    - read:page:confluence
+    - write:space:confluence
+    - write:page:confluence
+    # App system token for webhook auth
+    - read:app-system-token
+  external:
+    fetch:
+      backend:
+        - https://peculiar-unzip-silencer.ngrok-free.dev

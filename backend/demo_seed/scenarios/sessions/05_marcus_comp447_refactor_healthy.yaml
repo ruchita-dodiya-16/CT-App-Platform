@@ -1,0 +1,111 @@
+---
+# Session: Marcus Johnson — COMP-447 — Document signed-URL expiry hardening
+# Tier: HEALTHY
+# Story: Marcus tightens signed-URL TTL from 24h to 15m (audit finding COMP-447-F2).
+#        Clean, efficient session.
+
+id: marcus_comp447_s1
+conversation_id: "a1b2c3d4-0005-5678-9abc-def123456705"
+developer_id: marcus_johnson
+repo_id: document_vault_svc
+tier: healthy
+initiative_key: COMP-447
+feature_tag: COMP-447
+branch_name: "feat/COMP-447-signed-url-ttl-hardening"
+model_id: "claude-haiku-3-5"
+ide_source: cursor
+composer_mode: normal
+started_at: "2026-05-15T09:48:00"   # Thursday, ~12 days ago
+
+dominant_intent: security_fix
+work_category: security
+work_summary: "Tighten signed-URL TTL from 24h to 15m per COMP-447-F2 audit finding"
+effectiveness_score: 0.84
+context_compactions: 0
+subagent_count: 0
+end_reason: completed
+
+code_attributions:
+  - file_path: "src/vault/signed_url.py"
+    start_line: 14
+    end_line: 31
+    ai_line_count: 12
+    total_line_count: 18
+    survival_30d: true
+
+expected_dashboard_signals:
+  - "security_fix on COMP-447, fast session with haiku"
+
+traces:
+  - event_type: beforeSubmitPrompt
+    verdict: allow
+    offset_seconds: 0
+    prompt_intent: security_fix
+    prompt_complexity: low
+    intent_confidence: 0.92
+    prompt_text: >
+      Audit finding COMP-447-F2: signed URLs in document-vault-svc use 86400s
+      (24h) TTL — change to 900s (15 minutes).  Update generate_signed_url()
+      in signed_url.py and update the constant.  Add a unit test verifying the TTL.
+    pr_phase: pre_pr
+
+  - event_type: afterAgentResponse
+    verdict: allow
+    offset_seconds: 8
+    model_id: "claude-haiku-3-5"
+    input_tokens: 1820
+    output_tokens: 612
+    hook_latency_ms: 4
+    stop_status: thinking
+    loop_count: 1
+    context_usage_pct: 6.1
+    pr_phase: pre_pr
+
+  - event_type: PostToolUse
+    verdict: allow
+    offset_seconds: 19
+    model_id: "claude-haiku-3-5"
+    input_tokens: 940
+    output_tokens: 441
+    tool_duration_ms: 98
+    tool_output_summary: "edit_file: src/vault/signed_url.py (TTL constant updated)"
+    modified_files_count: 1
+    pr_phase: pre_pr
+    code_snippet: |
+      SIGNED_URL_TTL_SECONDS = 900  # 15 minutes — per COMP-447-F2
+
+  - event_type: afterFileEdit
+    verdict: allow
+    offset_seconds: 26
+    model_id: "claude-haiku-3-5"
+    input_tokens: 280
+    output_tokens: 44
+    modified_files_count: 1
+    pr_phase: pre_pr
+
+  - event_type: beforeShellExecution
+    verdict: allow
+    offset_seconds: 34
+    tool_output_summary: "pytest tests/ -k signed_url -v"
+    pr_phase: pre_pr
+
+  - event_type: afterShellExecution
+    verdict: allow
+    offset_seconds: 52
+    exit_code: 0
+    tool_duration_ms: 1420
+    tool_output_summary: "3 passed in 1.42s"
+    pr_phase: pre_pr
+
+  - event_type: afterAgentResponse
+    verdict: allow
+    offset_seconds: 68
+    model_id: "claude-haiku-3-5"
+    input_tokens: 482
+    output_tokens: 121
+    generation_outcome: accepted
+    stop_status: complete
+    loop_count: 1
+    context_usage_pct: 7.8
+    pr_phase: pre_pr
+    prompt_intent: security_fix

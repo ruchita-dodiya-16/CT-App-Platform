@@ -1,0 +1,55 @@
+{
+  "plugin_id": "notion",
+  "display_name": "Notion",
+  "description": "Connect Notion workspaces to index security wikis, incident logs, threat model documents, and compliance runbooks.",
+  "category": "knowledge_base",
+  "icon_url": "/static/plugin-icons/notion.svg",
+  "color": "#000000",
+  "icon_needs_light_bg": true,
+  "order": 20,
+  "status": "available",
+  "capabilities": ["oauth", "webhooks", "fetch_pages", "create_pages", "update_pages", "search_content"],
+  "credential_type": "oauth",
+  "supports_refresh": false,
+  "connect_flow": {
+    "type": "oauth",
+    "button_label": "Connect Notion",
+    "button_icon": "external_link"
+  },
+  "connect_flows": {
+    "cloud": {
+      "type": "oauth",
+      "button_label": "Connect Notion",
+      "button_icon": "external_link"
+    },
+    "on_prem": {
+      "type": "form",
+      "submit_label": "Connect with Integration Token",
+      "test_connection": true,
+      "fields": [
+        {
+          "key": "internal_token",
+          "label": "Notion Internal Integration Token",
+          "type": "password",
+          "secret": true,
+          "required": true,
+          "placeholder": "ntn_...",
+          "help": "Create an Internal Integration at notion.so/my-integrations, then copy the token. Share pages/databases with this integration for access."
+        }
+      ]
+    }
+  },
+  "setup_sections_by_mode": {
+    "cloud": [{ "type": "scopes" }],
+    "on_prem": [{ "type": "byo_setup_guide" }, { "type": "scopes" }]
+  },
+  "scopes_display": [
+    { "scope": "Read content", "description": "Read pages, databases, and blocks shared with the integration" },
+    { "scope": "Insert content", "description": "Create new pages and add content blocks" },
+    { "scope": "Update content", "description": "Edit page properties and archive pages" },
+    { "scope": "Read comments", "description": "Read page and block comments" }
+  ],
+  "setup_sections": [
+    { "type": "scopes" }
+  ]
+}

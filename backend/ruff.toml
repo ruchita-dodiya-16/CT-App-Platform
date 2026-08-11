@@ -1,0 +1,16 @@
+line-length = 120
+
+[lint]
+select = ["E", "F", "W", "I"]
+ignore = [
+    "E501",   # line too long — enforced by line-length above
+    "E402",   # module-level import not at top — intentional in manage.py, celery_app.py, etc. (load_dotenv first)
+    "E711",   # comparison to None — SQLAlchemy filter() requires == None, not `is None`
+    "E712",   # comparison to True/False — SQLAlchemy filter() requires == True, not `is True`
+    "F821",   # undefined name — SQLAlchemy forward-reference strings like Mapped["User"] are false positives
+    "F822",   # undefined name in __all__ — caught at runtime, not a CI blocker
+]
+
+[lint.per-file-ignores]
+"tests/**" = ["F401", "F841"]
+"alembic/**" = ["F401"]

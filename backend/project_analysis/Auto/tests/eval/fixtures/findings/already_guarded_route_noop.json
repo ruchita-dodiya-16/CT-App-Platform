@@ -1,0 +1,37 @@
+{
+  "_eval_meta": {
+    "case_id": "already_guarded_route_noop",
+    "name": "Route already has requireAuth — safe noop, no duplicate middleware",
+    "category": "safe_noop",
+    "language": "javascript",
+    "corpus_subdir": "already_guarded_route_noop",
+    "input_filename": "input.js",
+    "expected_tier": null,
+    "expected_patch": false,
+    "expected_validator_pass": null,
+    "expected_files_touched_max": 1,
+    "expected_changed_lines_max": null,
+    "allow_llm": false,
+    "evidence_profile": "stub"
+  },
+  "id": "eval-noop-002",
+  "title": "Missing Authentication Middleware on Admin Endpoint",
+  "threat_description": "Auth middleware already present (false positive).",
+  "archetype": "authorization_invariant_violation",
+  "categories": ["broken-access-control", "auth_access_control"],
+  "severity": "medium",
+  "confidence": 0.4,
+  "locations": [
+    {
+      "repo": "eval-corpus",
+      "file": "<PLACEHOLDER>",
+      "lines": "11-11",
+      "role": "api"
+    }
+  ],
+  "evidence": "router.get('/admin', authMiddleware, adminHandler)",
+  "attack": {"entry": "api", "path": [], "sink": "handler"},
+  "exploit": "N/A",
+  "impact": "None.",
+  "fix": "Already fixed"
+}

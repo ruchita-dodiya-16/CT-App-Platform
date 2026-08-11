@@ -1,0 +1,6 @@
+services:
+  mcp-gateway:
+    environment:
+      BRAIN_ENABLED: "true"
+      BRAIN_API_URL: "http://brain-api:8080"
+      BRAIN_MCP_TOOL_TIMEOUT_MS: "5000"

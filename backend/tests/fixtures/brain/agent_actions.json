@@ -1,0 +1,44 @@
+{
+  "items": [
+    {
+      "change_id": "PR#142",
+      "repo_name": "platform",
+      "human_review_count": 1,
+      "agents": [{"agent_id": "claude-4.6-sonnet", "kind": "ide"}],
+      "provenance": {"human_verdict": "approved"}
+    },
+    {
+      "change_id": "PR#147",
+      "repo_name": "platform",
+      "human_review_count": 0,
+      "agents": [{"agent_id": "claude-4.6-sonnet", "kind": "ide"}]
+    },
+    {
+      "change_id": "PR#152",
+      "repo_name": "extension",
+      "human_review_count": 1,
+      "agents": [{"agent_id": "gpt-5.5", "kind": "background"}]
+    },
+    {
+      "change_id": "PR#158",
+      "repo_name": "extension",
+      "human_review_count": 0,
+      "agents": [{"agent_id": "gpt-5.5", "kind": "background"}]
+    },
+    {
+      "change_id": "PR#160",
+      "repo_name": "platform",
+      "human_review_count": 1,
+      "agents": [{"agent_id": "cursor-tab", "kind": "tab"}]
+    },
+    {
+      "change_id": "PR#170",
+      "repo_name": "extension",
+      "human_review_count": 0,
+      "agents": [{"agent_id": "claude-4.6-sonnet", "kind": "ide"}, {"agent_id": "gpt-5.5", "kind": "background"}]
+    }
+  ],
+  "count": 6,
+  "since": "2026-04-21T00:00:00Z",
+  "chain_hash": "8f1be4c211ab82d04f3afd8cb5c9c7e21128d8a01df4b6a6c1c14d5b1f6f3a82"
+}

@@ -1,0 +1,19 @@
+---
+# PR Analysis Run: LOAN-1842 — Document Verification Pipeline
+# Linked to Sarah's and Marcus's healthy sessions on the same branch.
+
+id: pr_loan1842_doc_verification
+repo_full_name: "closingdesk/loan-orchestration-svc"
+repo_name: "loan-orchestration-svc"
+pr_number: 142
+pr_title: "feat(LOAN-1842): async document hash verification pipeline"
+branch_name: "feat/LOAN-1842-doc-verification-pipeline"
+feature_tag: LOAN-1842
+status: completed
+linked_session_ids:
+  - sarah_loan1842_s1
+  - sarah_loan1842_hero
+description: >
+  MVP of the automated document verification pipeline.
+  Implements streaming SHA-256 hash verification for PDF and TIFF closing docs.
+  Passed compliance sign-off gate.

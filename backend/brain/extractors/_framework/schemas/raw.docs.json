@@ -1,0 +1,40 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://cognitivtrust.com/brain/schemas/envelope/raw.docs.json",
+  "title": "raw.docs envelope",
+  "description": "Knowledge-base events from Confluence, Notion, Google Docs, GitBook, or repo markdown crawlers.",
+  "allOf": [
+    { "$ref": "./_base.json" },
+    {
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "document_created",
+            "document_updated",
+            "document_deleted",
+            "adr_created",
+            "adr_accepted",
+            "adr_superseded",
+            "rfc_created",
+            "rfc_accepted",
+            "pattern_published",
+            "antipattern_published",
+            "library_recommendation_published"
+          ]
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "title": { "type": "string" },
+            "url": { "type": ["string", "null"] },
+            "summary": { "type": ["string", "null"] },
+            "authors": { "type": "array" },
+            "tags": { "type": "array" },
+            "body_excerpt": { "type": ["string", "null"] }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://cognitivtrust.com/brain/schemas/envelope/raw.customer.json",
+  "title": "raw.customer envelope",
+  "description": "CRM / customer-success events: Salesforce, HubSpot, Zendesk, internal commitments.",
+  "allOf": [
+    { "$ref": "./_base.json" },
+    {
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "customer_created",
+            "customer_updated",
+            "customer_churned",
+            "customer_impact_recorded",
+            "commitment_created",
+            "commitment_updated",
+            "commitment_breached",
+            "business_metric_snapshot"
+          ]
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "external_id": { "type": ["string", "integer"] },
+            "name": { "type": ["string", "null"] },
+            "tier": { "type": ["string", "null"] },
+            "arr_usd": { "type": ["number", "null"] }
+          }
+        }
+      }
+    }
+  ]
+}

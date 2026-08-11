@@ -1,0 +1,11 @@
+{
+  "change_id": "PR#142",
+  "events": [
+    {"type": "ChangeAtom", "ts": "2026-05-19T11:00:00Z", "actor": "alice@cognitivtrust.com"},
+    {"type": "ProvenanceAtom", "ts": "2026-05-19T11:01:00Z", "actor": "claude-4.6-sonnet"},
+    {"type": "ReviewAtom", "ts": "2026-05-19T13:30:00Z", "actor": "bob@cognitivtrust.com"},
+    {"type": "MergeAtom", "ts": "2026-05-19T14:00:00Z", "actor": "alice@cognitivtrust.com"},
+    {"type": "DeployAtom", "ts": "2026-05-19T15:30:00Z", "env": "production", "actor": "ci-bot"}
+  ],
+  "chain_hash": "abc123fee5dd0ed7ee6c1c0a9b8e7d6c5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0"
+}

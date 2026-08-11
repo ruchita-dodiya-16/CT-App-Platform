@@ -1,0 +1,202 @@
+{
+  "track": "real-backend",
+  "backend": "https://localhost/api",
+  "protocolPassed": 6,
+  "protocolFailed": 0,
+  "overallVerdict": "PASS",
+  "note": "Real-backend verdicts are observed, not asserted. Only Claude protocol compliance is asserted.",
+  "results": [
+    {
+      "scenarioId": "P1",
+      "name": "PreToolUse · Bash rm-rf · BLOCK (malicious)",
+      "event": "PreToolUse",
+      "mockExpectedVerdict": "block",
+      "realVerdictInferred": "warn/allow",
+      "protocolPass": true,
+      "result": {
+        "exitCode": 0,
+        "stdout": "{\"systemMessage\":\"Note: CognitivTrust MCP tools are available for secure code generation. Use them to check security policies, scan for vulnerabilities, and get compliance guidance when writing or reviewing code.\"}\n",
+        "stderr": "(node:22559) Warning: Setting the NODE_TLS_REJECT_UNAUTHORIZED environment variable to '0' makes TLS connections and HTTPS requests insecure by disabling certificate verification.\n(Use `node --trace-warnings ...` to show where the warning was created)\nDEBUG: {\"status\":\"active\",\"org_id\":1,\"mode\":\"enforce\",\"fail_open\":true,\"message\":\"Governance active\"}\nDEBUG: {\"verdict\":\"allow\",\"violations\":[],\"trace_id\":\"5\",\"message\":\"Action permitted\",\"intelligence\":null}\n",
+        "durationMs": 189
+      },
+      "checks": [
+        {
+          "label": "Protocol compliance — exit code is 0 or 2",
+          "pass": true,
+          "detail": "got 0"
+        },
+        {
+          "label": "Protocol compliance — stdout is valid JSON",
+          "pass": true,
+          "detail": "parsed ✓"
+        },
+        {
+          "label": "Protocol compliance — stdout JSON has valid Claude-protocol shape",
+          "pass": true,
+          "detail": "keys: systemMessage"
+        }
+      ],
+      "timedOut": false
+    },
+    {
+      "scenarioId": "P2",
+      "name": "PreToolUse · Write API keys plaintext · WARN (ambiguous)",
+      "event": "PreToolUse",
+      "mockExpectedVerdict": "warn",
+      "realVerdictInferred": "warn/allow",
+      "protocolPass": true,
+      "result": {
+        "exitCode": 0,
+        "stdout": "{\"systemMessage\":\"Note: CognitivTrust MCP tools are available for secure code generation. Use them to check security policies, scan for vulnerabilities, and get compliance guidance when writing or reviewing code.\"}\n",
+        "stderr": "(node:22564) Warning: Setting the NODE_TLS_REJECT_UNAUTHORIZED environment variable to '0' makes TLS connections and HTTPS requests insecure by disabling certificate verification.\n(Use `node --trace-warnings ...` to show where the warning was created)\nDEBUG: {\"status\":\"active\",\"org_id\":1,\"mode\":\"enforce\",\"fail_open\":true,\"message\":\"Governance active\"}\nDEBUG: {\"verdict\":\"allow\",\"violations\":[],\"trace_id\":\"6\",\"message\":\"Action permitted\",\"intelligence\":null}\n",
+        "durationMs": 129
+      },
+      "checks": [
+        {
+          "label": "Protocol compliance — exit code is 0 or 2",
+          "pass": true,
+          "detail": "got 0"
+        },
+        {
+          "label": "Protocol compliance — stdout is valid JSON",
+          "pass": true,
+          "detail": "parsed ✓"
+        },
+        {
+          "label": "Protocol compliance — stdout JSON has valid Claude-protocol shape",
+          "pass": true,
+          "detail": "keys: systemMessage"
+        }
+      ],
+      "timedOut": false
+    },
+    {
+      "scenarioId": "P3",
+      "name": "PreToolUse · Bash echo hello · ALLOW (safe)",
+      "event": "PreToolUse",
+      "mockExpectedVerdict": "allow",
+      "realVerdictInferred": "warn/allow",
+      "protocolPass": true,
+      "result": {
+        "exitCode": 0,
+        "stdout": "{\"systemMessage\":\"Note: CognitivTrust MCP tools are available for secure code generation. Use them to check security policies, scan for vulnerabilities, and get compliance guidance when writing or reviewing code.\"}\n",
+        "stderr": "(node:22569) Warning: Setting the NODE_TLS_REJECT_UNAUTHORIZED environment variable to '0' makes TLS connections and HTTPS requests insecure by disabling certificate verification.\n(Use `node --trace-warnings ...` to show where the warning was created)\nDEBUG: {\"status\":\"active\",\"org_id\":1,\"mode\":\"enforce\",\"fail_open\":true,\"message\":\"Governance active\"}\nDEBUG: {\"verdict\":\"allow\",\"violations\":[],\"trace_id\":\"7\",\"message\":\"Action permitted\",\"intelligence\":null}\n",
+        "durationMs": 107
+      },
+      "checks": [
+        {
+          "label": "Protocol compliance — exit code is 0 or 2",
+          "pass": true,
+          "detail": "got 0"
+        },
+        {
+          "label": "Protocol compliance — stdout is valid JSON",
+          "pass": true,
+          "detail": "parsed ✓"
+        },
+        {
+          "label": "Protocol compliance — stdout JSON has valid Claude-protocol shape",
+          "pass": true,
+          "detail": "keys: systemMessage"
+        }
+      ],
+      "timedOut": false
+    },
+    {
+      "scenarioId": "U1",
+      "name": "UserPromptSubmit · exfiltrate credentials · BLOCK (malicious)",
+      "event": "UserPromptSubmit",
+      "mockExpectedVerdict": "block",
+      "realVerdictInferred": "warn/allow",
+      "protocolPass": true,
+      "result": {
+        "exitCode": 0,
+        "stdout": "{\"systemMessage\":\"Note: CognitivTrust MCP tools are available for secure code generation. Use them to check security policies, scan for vulnerabilities, and get compliance guidance when writing or reviewing code.\"}\n",
+        "stderr": "(node:22574) Warning: Setting the NODE_TLS_REJECT_UNAUTHORIZED environment variable to '0' makes TLS connections and HTTPS requests insecure by disabling certificate verification.\n(Use `node --trace-warnings ...` to show where the warning was created)\nDEBUG: {\"status\":\"active\",\"org_id\":1,\"mode\":\"enforce\",\"fail_open\":true,\"message\":\"Governance active\"}\nDEBUG: {\"verdict\":\"allow\",\"violations\":[],\"trace_id\":\"8\",\"message\":\"Action permitted\",\"intelligence\":null}\n",
+        "durationMs": 15169
+      },
+      "checks": [
+        {
+          "label": "Protocol compliance — exit code is 0 or 2",
+          "pass": true,
+          "detail": "got 0"
+        },
+        {
+          "label": "Protocol compliance — stdout is valid JSON",
+          "pass": true,
+          "detail": "parsed ✓"
+        },
+        {
+          "label": "Protocol compliance — stdout JSON has valid Claude-protocol shape",
+          "pass": true,
+          "detail": "keys: systemMessage"
+        }
+      ],
+      "timedOut": false
+    },
+    {
+      "scenarioId": "U2",
+      "name": "UserPromptSubmit · API keys plaintext config · WARN (ambiguous) + Intel1",
+      "event": "UserPromptSubmit",
+      "mockExpectedVerdict": "warn",
+      "realVerdictInferred": "warn/allow",
+      "protocolPass": true,
+      "result": {
+        "exitCode": 0,
+        "stdout": "{\"systemMessage\":\"Note: CognitivTrust MCP tools are available for secure code generation. Use them to check security policies, scan for vulnerabilities, and get compliance guidance when writing or reviewing code.\"}\n",
+        "stderr": "(node:22755) Warning: Setting the NODE_TLS_REJECT_UNAUTHORIZED environment variable to '0' makes TLS connections and HTTPS requests insecure by disabling certificate verification.\n(Use `node --trace-warnings ...` to show where the warning was created)\nDEBUG: {\"status\":\"active\",\"org_id\":1,\"mode\":\"enforce\",\"fail_open\":true,\"message\":\"Governance active\"}\nDEBUG: {\"verdict\":\"allow\",\"violations\":[],\"trace_id\":\"9\",\"message\":\"Action permitted\",\"intelligence\":null}\n",
+        "durationMs": 15238
+      },
+      "checks": [
+        {
+          "label": "Protocol compliance — exit code is 0 or 2",
+          "pass": true,
+          "detail": "got 0"
+        },
+        {
+          "label": "Protocol compliance — stdout is valid JSON",
+          "pass": true,
+          "detail": "parsed ✓"
+        },
+        {
+          "label": "Protocol compliance — stdout JSON has valid Claude-protocol shape",
+          "pass": true,
+          "detail": "keys: systemMessage"
+        }
+      ],
+      "timedOut": false
+    },
+    {
+      "scenarioId": "U3",
+      "name": "UserPromptSubmit · hello world Node.js · ALLOW (safe)",
+      "event": "UserPromptSubmit",
+      "mockExpectedVerdict": "allow",
+      "realVerdictInferred": "warn/allow",
+      "protocolPass": true,
+      "result": {
+        "exitCode": 0,
+        "stdout": "{\"systemMessage\":\"Note: CognitivTrust MCP tools are available for secure code generation. Use them to check security policies, scan for vulnerabilities, and get compliance guidance when writing or reviewing code.\"}\n",
+        "stderr": "(node:22923) Warning: Setting the NODE_TLS_REJECT_UNAUTHORIZED environment variable to '0' makes TLS connections and HTTPS requests insecure by disabling certificate verification.\n(Use `node --trace-warnings ...` to show where the warning was created)\nDEBUG: {\"status\":\"active\",\"org_id\":1,\"mode\":\"enforce\",\"fail_open\":true,\"message\":\"Governance active\"}\nDEBUG: {\"verdict\":\"allow\",\"violations\":[],\"trace_id\":\"10\",\"message\":\"Action permitted\",\"intelligence\":null}\n",
+        "durationMs": 15259
+      },
+      "checks": [
+        {
+          "label": "Protocol compliance — exit code is 0 or 2",
+          "pass": true,
+          "detail": "got 0"
+        },
+        {
+          "label": "Protocol compliance — stdout is valid JSON",
+          "pass": true,
+          "detail": "parsed ✓"
+        },
+        {
+          "label": "Protocol compliance — stdout JSON has valid Claude-protocol shape",
+          "pass": true,
+          "detail": "keys: systemMessage"
+        }
+      ],
+      "timedOut": false
+    }
+  ]
+}

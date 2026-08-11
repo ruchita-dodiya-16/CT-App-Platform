@@ -1,0 +1,15 @@
+{
+  "id": "ownership_002",
+  "bucket": "ownership",
+  "strategy": "slack_qa",
+  "input": {
+    "org_id": 1,
+    "query": "Who owns the auth service?"
+  },
+  "expectations": {
+    "must_cite_atom_ids": ["service:auth", "team:identity"],
+    "min_precision_at_10": 1.0,
+    "max_latency_ms_p95": 3000
+  },
+  "tags": ["ownership", "service"]
+}

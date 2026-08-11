@@ -1,0 +1,74 @@
+---
+# ClosingDesk Engineering Team
+# Stable synthetic emails documented here for --org-id resolution fallback.
+# When --org-id is provided and a matching user exists in the DB, user_id
+# is resolved via users.email lookup.  Otherwise user_id remains NULL and
+# the email-only columns still drive dashboard breakdowns.
+
+developers:
+  - id: sarah_chen
+    name: "Sarah Chen"
+    email: "sarah.chen@closingdesk.io"
+    role: "Staff Engineer"
+    github: "sarah-chen-cd"
+    tier_profile: healthy
+    primary_initiative: LOAN-1842
+    notes: >
+      Tech lead for LOAN-1842. High acceptance rate, uses claude-sonnet-4-5
+      efficiently, sessions complete cleanly. Go-to for architecture decisions.
+
+  - id: marcus_johnson
+    name: "Marcus Johnson"
+    email: "marcus.johnson@closingdesk.io"
+    role: "Senior Software Engineer"
+    github: "marcus-johnson-cd"
+    tier_profile: healthy
+    primary_initiative: LOAN-1842
+    notes: >
+      Specialist in document-vault-svc.  Writes tests first, low abandoned rate.
+      Uses claude-haiku for quick lookups, sonnet for deeper work.
+
+  - id: priya_patel
+    name: "Priya Patel"
+    email: "priya.patel@closingdesk.io"
+    role: "Software Engineer"
+    github: "priya-patel-cd"
+    tier_profile: healthy
+    primary_initiative: COMP-447
+    notes: >
+      Compliance domain expert.  Careful prompting, security-fix intent,
+      mostly allow verdicts with one warn on secrets in a test fixture.
+
+  - id: alex_nguyen
+    name: "Alex Nguyen"
+    email: "alex.nguyen@closingdesk.io"
+    role: "Software Engineer"
+    github: "alex-nguyen-cd"
+    tier_profile: attention
+    primary_initiative: LOAN-2103
+    notes: >
+      Junior dev on portal redesign. High retry rate, many abandoned sessions,
+      context compactions indicate prompt overload. Needs pairing / mentorship.
+
+  - id: derek_walsh
+    name: "Derek Walsh"
+    email: "derek.walsh@closingdesk.io"
+    role: "Senior Software Engineer"
+    github: "derek-walsh-cd"
+    tier_profile: attention
+    primary_initiative: LOAN-2251
+    notes: >
+      Defaults to claude-opus-4-5 for every task including trivial docstring
+      edits.  Cost efficiency is 40 % below team average.  Rising cost flag.
+
+  - id: tom_brennan
+    name: "Tom Brennan"
+    email: "tom.brennan@closingdesk.io"
+    role: "Software Engineer"
+    github: "tom-brennan-cd"
+    tier_profile: critical
+    primary_initiative: LOAN-1842
+    notes: >
+      Three governance violations this week: PII (SSN) in prompt, blocked
+      curl|bash shell command, hardcoded API key in compliance-engine diff.
+      Working on the same initiative as Sarah — cross-initiative risk flag.

@@ -1,0 +1,30 @@
+{
+  "plugin_id": "cursor",
+  "display_name": "Cursor",
+  "description": "AI-powered IDE with hook-based governance integration",
+  "category": "ide",
+  "icon_url": "/static/plugin-icons/cursor.png",
+  "color": "#000000",
+  "order": 10,
+  "status": "available",
+  "capabilities": ["send_instructions", "receive_instructions", "receive_events"],
+  "credential_type": "api_key",
+  "supports_refresh": true,
+  "connect_flow": {
+    "type": "none"
+  },
+  "scopes_display": [],
+  "setup_sections": [
+    {
+      "type": "setup_guide",
+      "steps": [
+        "Open Cursor IDE on your machine",
+        "Go to Extensions (Ctrl+Shift+X / Cmd+Shift+X)",
+        "Search for \"CognitivTrust\" and install the extension",
+        "The extension auto-configures governance hooks on activation",
+        "Click the CognitivTrust status bar item and sign in to connect"
+      ],
+      "command": null
+    }
+  ]
+}

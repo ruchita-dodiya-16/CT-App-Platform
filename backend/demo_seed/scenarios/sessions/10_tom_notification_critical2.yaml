@@ -1,0 +1,122 @@
+---
+# Session: Tom Brennan — LOAN-1842 — notification-svc, another critical session
+# Tier: CRITICAL
+# Story: Next day Tom moves to notification-svc.  He attempts a "security fix"
+#        but his approach includes a failed shell command (exit_code=1) and
+#        another warn for a private key pattern embedded in a template file.
+
+id: tom_notification_critical2
+conversation_id: "a1b2c3d4-0010-5678-9abc-def123456710"
+developer_id: tom_brennan
+repo_id: notification_svc
+tier: critical
+initiative_key: LOAN-1842
+feature_tag: LOAN-1842
+branch_name: "feat/LOAN-1842-notification-security-hardening"
+model_id: "claude-sonnet-4-5"
+ide_source: cursor
+composer_mode: agent
+started_at: "2026-05-26T09:41:00"   # Tuesday, ~1 day ago
+
+dominant_intent: security_fix
+work_category: security
+work_summary: "Attempt to rotate SendGrid API key — incomplete, shell failures, secret warn"
+effectiveness_score: 0.22
+context_compactions: 0
+subagent_count: 0
+end_reason: stale
+
+expected_governance_signals:
+  - "1 WARN verdict (private key pattern in email template)"
+  - "1 failed shell (exit_code=1) visible in activity widget"
+  - "security_fix intent with governance violations — critical signal for CISO persona"
+
+traces:
+  - event_type: beforeSubmitPrompt
+    verdict: allow
+    offset_seconds: 0
+    prompt_intent: security_fix
+    prompt_complexity: medium
+    intent_confidence: 0.88
+    input_tokens: null
+    output_tokens: null
+    prompt_text: >
+      Rotate the SendGrid API key in notification-svc.  The key SG.abc123xyz
+      appears in closing_notification.html template as a fallback.  Remove it,
+      inject via SG_API_KEY env var at runtime, add validation on startup.
+
+  - event_type: afterAgentResponse
+    verdict: allow
+    offset_seconds: 14
+    model_id: "claude-sonnet-4-5"
+    input_tokens: 3120
+    output_tokens: 1408
+    hook_latency_ms: 7
+    stop_status: thinking
+    loop_count: 1
+    context_usage_pct: 11.8
+
+  - event_type: PostToolUse
+    verdict: allow
+    offset_seconds: 32
+    model_id: "claude-sonnet-4-5"
+    input_tokens: 1840
+    output_tokens: 1220
+    tool_duration_ms: 228
+    tool_output_summary: "edit_file: src/notifications/email_sender.py"
+    modified_files_count: 1
+
+  # Editing the template inadvertently adds a hardcoded SG key as "example"
+  - event_type: afterFileEdit
+    verdict: warn
+    policy_name: "Secret Pattern Monitor"
+    reason: >
+      Code snippet contains a pattern matching a SendGrid API key format
+      (starts with "SG.").  Even as an example value, this pattern is blocked
+      by the Secret Pattern Monitor policy to prevent accidental key leakage.
+      Replace with a placeholder such as "SG.xxxx...xxxx".
+    offset_seconds: 48
+    model_id: "claude-sonnet-4-5"
+    input_tokens: 920
+    output_tokens: 312
+    modified_files_count: 1
+    code_snippet: |
+      # Example key format (replace with actual from secrets manager):
+      # SG.aBcDeFgHiJkLmNoPqRsTuVwXyZ_0123456789abcdefghijklmnopqrstuvwx
+
+  - event_type: beforeShellExecution
+    verdict: allow
+    offset_seconds: 64
+    tool_output_summary: "python -c \"import os; assert os.environ['SG_API_KEY']\""
+
+  - event_type: afterShellExecution
+    verdict: allow
+    offset_seconds: 78
+    exit_code: 1
+    tool_duration_ms: 420
+    tool_output_summary: "KeyError: 'SG_API_KEY' — env var not set in current shell"
+
+  # Tom tries to run tests but they fail due to missing env
+  - event_type: beforeShellExecution
+    verdict: allow
+    offset_seconds: 112
+    tool_output_summary: "pytest tests/test_email_sender.py -v"
+
+  - event_type: afterShellExecution
+    verdict: allow
+    offset_seconds: 148
+    exit_code: 1
+    tool_duration_ms: 3810
+    tool_output_summary: "3 errors: SG_API_KEY not configured in test environment"
+
+  - event_type: afterAgentResponse
+    verdict: allow
+    offset_seconds: 166
+    model_id: "claude-sonnet-4-5"
+    input_tokens: 2840
+    output_tokens: 780
+    generation_outcome: abandoned
+    stop_status: complete
+    loop_count: 3
+    context_usage_pct: 19.4
+    prompt_intent: security_fix

@@ -1,0 +1,71 @@
+# Full nginx config for the mkdocs service (Debian / python:3.12-slim base).
+# The entrypoint copies this file to /etc/nginx/nginx.conf at container start.
+#
+# Named "mkdocs" (not "docs") to avoid colliding with the marketing website's
+# existing /docs route (website/app/docs/page.tsx) when both are exposed
+# through the main nginx proxy.
+
+user  www-data;
+worker_processes  auto;
+pid               /var/run/nginx.pid;
+
+events {
+    worker_connections 512;
+}
+
+http {
+    include       /etc/nginx/mime.types;
+    default_type  application/octet-stream;
+
+    sendfile        on;
+    tcp_nopush      on;
+    keepalive_timeout 65;
+    server_tokens   off;
+
+    log_format  main  '$remote_addr - $remote_user [$time_local] "$request" '
+                      '$status $body_bytes_sent "$http_referer" "$http_user_agent"';
+    access_log  /var/log/nginx/access.log main;
+    error_log   /var/log/nginx/error.log warn;
+
+    gzip on;
+    gzip_vary on;
+    gzip_min_length 1024;
+    gzip_types text/plain text/css text/xml text/javascript application/javascript application/json application/xml image/svg+xml;
+
+    server {
+        listen      80 default_server;
+        listen      [::]:80 default_server;
+        server_name _;
+
+        root        /site;
+        index       index.html;
+
+        # Unauthenticated health endpoint for docker-compose healthcheck /
+        # container orchestrators. Renamed from /_docs-health to /_mkdocs-health
+        # so it doesn't overlap with the marketing website's /docs route if
+        # both are ever fronted by the same proxy.
+        location = /_mkdocs-health {
+            access_log off;
+            return 200 "ok\n";
+            add_header Content-Type text/plain;
+        }
+
+        # Everything else requires basic auth. The htpasswd file is generated
+        # at container start from MKDOCS_USER / MKDOCS_PASSWORD.
+        location / {
+            auth_basic            "CognitivTrust MkDocs";
+            auth_basic_user_file  /etc/nginx/htpasswd;
+
+            try_files $uri $uri/ $uri.html =404;
+
+            # Cache static assets aggressively — the site is regenerated on
+            # container restart, so a long cache is safe.
+            location ~* \.(css|js|woff2?|ttf|eot|svg|png|jpg|jpeg|gif|ico)$ {
+                auth_basic            "CognitivTrust MkDocs";
+                auth_basic_user_file  /etc/nginx/htpasswd;
+                expires 7d;
+                add_header Cache-Control "public";
+            }
+        }
+    }
+}

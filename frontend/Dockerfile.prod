@@ -1,0 +1,36 @@
+FROM node:20-alpine AS build
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY . .
+
+# In IP mode (path-based routing) the proxy serves the app under /app/ and rewrites
+# /app/* → /* before forwarding, so base must be /app/. In domain mode the frontend
+# has its own subdomain and is served at root, so base should be /. Pass the correct
+# value at build time via --build-arg VITE_APP_BASE_PATH=/ (domain) or /app/ (IP).
+ARG VITE_APP_BASE_PATH=/app/
+ENV VITE_APP_BASE_PATH=$VITE_APP_BASE_PATH
+
+# All other VITE_* values are injected at runtime by docker-entrypoint.sh.
+# Build with empty/neutral defaults so the bundle contains no environment-
+# specific secrets or URLs.
+ENV VITE_API_BASE_URL=""
+ENV VITE_SENTRY_DSN=""
+ENV VITE_SENTRY_ENVIRONMENT="production"
+ENV VITE_POSTHOG_API_KEY=""
+ENV VITE_POSTHOG_HOST="https://app.posthog.com"
+
+RUN npm run build
+
+FROM nginx:1.27-alpine
+COPY --from=build /app/dist /usr/share/nginx/html
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+
+# Runtime config injector: writes window._env_ into env.js on every container
+# start. Pass VITE_* env vars via docker run -e / docker-compose environment.
+COPY docker-entrypoint.sh /docker-entrypoint.sh
+RUN chmod +x /docker-entrypoint.sh
+
+EXPOSE 80
+ENTRYPOINT ["/docker-entrypoint.sh"]
+CMD ["nginx", "-g", "daemon off;"]

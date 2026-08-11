@@ -1,0 +1,637 @@
+{
+  "info": {
+    "_postman_id": "brain-platform-wow-demo",
+    "name": "CognitivTrust Brain — \"AI That Knows Your Team\" Demo",
+    "description": "A live demo collection. Run each folder IN ORDER. Every request is a wow moment.\n\n**Setup**: Import with Brain-Context-Contract-Platform.postman_environment.json. Set {{token}} in the environment (use the JWT from .smoke-tokens or generate one). Set {{base_url}} to your local platform (https://localhost/api).\n\n**Repo used**: jimil-ct/brain-payment-api — a real Flask payment service with real incidents, ADRs, and Slack history ingested into Brain.\n\n**The pitch in one line**: Brain ingests your team's Slack threads, postmortems, GitHub history, and ADRs — and feeds that knowledge into every AI coding tool your developers use, automatically.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+  },
+  "variable": [
+    { "key": "base_url", "value": "https://localhost/api" },
+    { "key": "repo", "value": "jimil-ct/brain-payment-api" },
+    { "key": "context_id", "value": "" },
+    { "key": "npm_package", "value": "lodash" },
+    { "key": "npm_version", "value": "4.17.20" }
+  ],
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.test('HTTP status is not 5xx', function () {",
+          "  pm.expect(pm.response.code).to.be.below(500);",
+          "});"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "🚀 0 — Start Here (Health)",
+      "description": "Run this first to confirm everything is live. Then walk through folders 1–5 in order.",
+      "item": [
+        {
+          "name": "Platform is alive",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/health",
+            "description": "**[Presenter]** Just confirms the platform is up. Hit Send — green means we're live."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('platform is running', function () {",
+                  "  pm.expect(pm.response.code).to.be.below(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "🧠 1 — Brain Knows Your Team",
+      "description": "The opening wow. Ask Brain questions about a real engineering team in plain English — and watch it answer from real Slack threads, GitHub incidents, and ADRs. No query language. No dashboards. Just ask.\n\n**[Presenter]** Say: \"Let me show you what Brain knows about this repo.\"",
+      "item": [
+        {
+          "name": "1a. What went wrong here this month?",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"What production incidents happened in the brain-payment-api repo this month? Summarise what caused each one and what the team learned.\",\n  \"intent_hint\": \"design_history\",\n  \"context\": { \"repo\": \"{{repo}}\" },\n  \"explain\": true\n}"
+            },
+            "url": "{{base_url}}/v1/brain/ask",
+            "description": "**[Presenter — say this]** \"I'm going to ask Brain about incidents in our payment service. No filters. No dashboards. Plain English.\"\n\n**[What to show in the response]**\n- `citations` — each one is a real atom: incident postmortems, Slack messages, GitHub PRs\n- `answer` — Brain synthesises a readable summary from those sources\n- `chain_hash` — cryptographic receipt proving the answer came from real data, not hallucination\n\n**[WOW moment]** Point at the citations: \"Every fact in that answer is traced to a source. The chain_hash at the bottom lets your auditors verify it wasn't made up.\"\n\n**Expected citations**: PROD INCIDENT 2026-05-22 (replay attack), INC-001 (double-charge), INC-002 (idempotency collision), PROD INCIDENT 2025-12-10 (cache poisoning)"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var json = pm.response.json();",
+                  "pm.test('Brain returned citations', function () {",
+                  "  pm.expect((json.citations || []).length).to.be.above(0);",
+                  "});",
+                  "pm.test('Answer is grounded (chain_hash present)', function () {",
+                  "  pm.expect(json.chain_hash).to.match(/^(sha256:)?[a-f0-9]+/);",
+                  "});",
+                  "pm.test('Not degraded', function () {",
+                  "  pm.expect(json.degraded).to.not.equal(true);",
+                  "});",
+                  "// Show citation count in console for presenter",
+                  "console.log('📚 Citations:', (json.citations || []).length);",
+                  "console.log('🔐 Chain hash:', (json.chain_hash || '').slice(0,30));",
+                  "(json.citations || []).slice(0,3).forEach(function(c) {",
+                  "  console.log('  • ' + (c.headline || c.atom_id || '?').slice(0,80));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1b. What does the team know about Stripe webhooks?",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"What does the engineering team know about Stripe webhook handling? Include any incidents, ADRs, team decisions, and Slack discussions.\",\n  \"intent_hint\": \"design_history\",\n  \"context\": { \"repo\": \"{{repo}}\" },\n  \"explain\": true\n}"
+            },
+            "url": "{{base_url}}/v1/brain/ask",
+            "description": "**[Presenter — say this]** \"Now let's ask something a new developer joining this team would want to know.\"\n\n**[What to show]**\n- Citations should include Slack messages (team PSA about HMAC), ADR-022, incident_demo_001\n- The answer will quote the Slack discussion verbatim and link it to the ADR\n\n**[WOW moment]** \"That Slack message was posted the morning of the production incident. Brain read it, connected it to ADR-022, and surfaced it in 2 seconds. A new developer would have spent hours hunting for this.\"\n\n**Expected**: citations include slack_demo_001 (HMAC PSA), policy_adr_022, incident_demo_001"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var json = pm.response.json();",
+                  "pm.test('Brain found team knowledge', function () {",
+                  "  pm.expect((json.citations || []).length).to.be.above(0);",
+                  "});",
+                  "console.log('📚 Citations for webhook knowledge:', (json.citations || []).length);",
+                  "(json.citations || []).forEach(function(c) {",
+                  "  console.log('  → [' + (c.type || '?') + '] ' + (c.headline || c.atom_id || '?').slice(0,80));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1c. Who are the experts on the payment service?",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"Who on the team owns and has the most expertise in the payments and webhook code? Who should review a new Stripe integration?\",\n  \"intent_hint\": \"expert_finder\",\n  \"context\": { \"repo\": \"{{repo}}\" },\n  \"explain\": true\n}"
+            },
+            "url": "{{base_url}}/v1/brain/ask",
+            "description": "**[Presenter — say this]** \"Last question to Brain before we show the developer tools. 'Who owns this code?'\"\n\n**[What to show]**\n- Brain returns person atoms: Jimil Joshi (webhook.py, payment.py, auth.py) and Priya Sharma (stripe_gateway.py)\n- It also explains their expertise domains (stripe, webhooks, caching, infrastructure)\n\n**[WOW moment]** \"Brain derived code ownership from GitHub commit history, Slack discussions, and CODEOWNERS — not from a wiki someone forgot to update. This is always current.\"\n\n**Expected**: answer mentions Jimil Joshi and Priya Sharma with their file ownership"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var json = pm.response.json();",
+                  "pm.test('Expert finder returned answer', function () {",
+                  "  pm.expect(json.answer).to.be.a('string').with.length.above(10);",
+                  "});",
+                  "var hasOwner = (json.answer || '').toLowerCase().includes('jimil') ||",
+                  "  (json.citations || []).some(function(c) {",
+                  "    return (c.headline || '').toLowerCase().includes('jimil') ||",
+                  "           (c.atom_id || '').includes('person_jimil');",
+                  "  });",
+                  "pm.test('Found code owner', function () {",
+                  "  pm.expect(hasOwner).to.be.true;",
+                  "});",
+                  "console.log('👤 Answer excerpt:', (json.answer || '').slice(0, 200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "🛠️ 2 — AI-Assisted Development (What Cursor Sees)",
+      "description": "This folder shows the raw Platform APIs behind each Cursor MCP tool. When a developer codes in Cursor, these endpoints fire automatically. Here you can see exactly what Brain feeds into each tool — and why the developer's AI answered what it did.\n\n**[Presenter]** Say: \"Let me show you what's happening under the hood when a developer asks Cursor to build something.\"",
+      "item": [
+        {
+          "name": "2a. Starting a task — what Brain tells Cursor",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"task\": \"Add a Stripe webhook handler that receives payment events and updates the database. Handle payment_intent.succeeded and charge.refunded.\",\n  \"files_touched\": [\"webhook.py\", \"payment.py\"],\n  \"repo_signals\": {\n    \"repo\": \"{{repo}}\",\n    \"framework\": \"flask\",\n    \"language\": \"python\"\n  }\n}"
+            },
+            "url": "{{base_url}}/v1/mcp_security/intent",
+            "description": "**[Presenter — say this]** \"A developer just typed 'I want to add a Stripe webhook handler'. Before Cursor writes a single line, this API fires. Look at what Brain feeds back.\"\n\n**[What to show in the response]**\n1. `brain_context.recent_incidents` — the Stripe replay attack (6 days ago) and double-charge incident (10 days ago) surface automatically\n2. `brain_context.code_owners` — Jimil Joshi and Priya Sharma, with their expertise domains\n3. `brief_text` — the full context Cursor reads verbatim before planning\n4. Look for the line: `known code owners / contacts: Priya Sharma, Jimil Joshi`\n5. Look for: `past incidents touching this area: [high] PROD INCIDENT 2026-05-22`\n\n**[WOW moment]** \"Cursor read the production incident from 6 days ago before it typed a single character. It knows the replay attack happened. It knows HMAC verification is mandatory. It knows who to ping for review. All automatically.\"\n\n**Expected response fields**:\n- `context_id`: UUID (auto-saved to environment for next calls)\n- `brain_context.recent_incidents`: 3–4 items including replay attack and double-charge\n- `brain_context.code_owners`: Jimil Joshi, Priya Sharma\n- `brief_text`: contains 'BRAIN CONTEXT' section with incidents and owners"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var json = pm.response.json();",
+                  "",
+                  "// Auto-save context_id for chained requests",
+                  "if (json.context_id) {",
+                  "  pm.environment.set('context_id', json.context_id);",
+                  "  console.log('✅ context_id saved:', json.context_id);",
+                  "}",
+                  "",
+                  "pm.test('Got security context', function () {",
+                  "  pm.expect(json.context_id).to.match(/^[0-9a-f-]{36}$/);",
+                  "});",
+                  "",
+                  "var bc = json.brain_context || {};",
+                  "var incidentCount = (bc.recent_incidents || []).length;",
+                  "var ownerCount = (bc.code_owners || []).length;",
+                  "",
+                  "pm.test('Brain found incidents for this repo', function () {",
+                  "  pm.expect(incidentCount).to.be.above(0);",
+                  "});",
+                  "",
+                  "pm.test('Brain found code owners', function () {",
+                  "  pm.expect(ownerCount).to.be.above(0);",
+                  "});",
+                  "",
+                  "console.log('');",
+                  "console.log('📡 BRAIN CONTEXT SUMMARY:');",
+                  "console.log('  Incidents found:', incidentCount);",
+                  "(bc.recent_incidents || []).forEach(function(i) {",
+                  "  console.log('    [' + (i.severity||'?') + '] ' + (i.summary||'').slice(0,80));",
+                  "});",
+                  "console.log('  Code owners:', ownerCount);",
+                  "(bc.code_owners || []).forEach(function(o) {",
+                  "  console.log('    @' + (o.name||o.atom_id||'?'));",
+                  "});",
+                  "",
+                  "// Show the Brain section from brief_text",
+                  "var brief = json.brief_text || '';",
+                  "var idx = brief.indexOf('BRAIN CONTEXT');",
+                  "if (idx >= 0) {",
+                  "  console.log('');",
+                  "  console.log('📋 WHAT CURSOR READ:');",
+                  "  console.log(brief.slice(idx, idx + 600));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2b. Block a vulnerable package before it's installed",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"source\": \"mcp\",\n  \"install_command\": \"npm install {{npm_package}}@{{npm_version}}\",\n  \"package_manager\": \"npm\",\n  \"packages\": [\n    {\n      \"ecosystem\": \"npm\",\n      \"name\": \"{{npm_package}}\",\n      \"requested_specifier\": \"{{npm_version}}\",\n      \"resolved_version\": \"{{npm_version}}\",\n      \"dependency_group\": \"runtime\",\n      \"source_file\": \"package.json\"\n    }\n  ],\n  \"project_context\": {\n    \"repo_full_name\": \"{{repo}}\",\n    \"branch\": \"main\"\n  }\n}"
+            },
+            "url": "{{base_url}}/v1/mcp_security/verify_dependencies",
+            "description": "**[Presenter — say this]** \"Developer thinks: I need lodash. They type 'npm install lodash'. Watch what happens before package.json is even touched.\"\n\n**[What to show in the response]**\n- `verdict`: `block` — this is live, verified\n- `blocked_packages`: lodash@4.17.20 with the CVE reason\n- `summary`: \"Blocked 1 package\"\n- `reasons`: [\"Known vulnerable version requested: lodash\"]\n\n**[WOW moment]** \"The vulnerability was caught at the thought stage. Before the command ran. Before package.json changed. Before the PR existed. That's the only place it's free to stop it.\"\n\n**Change the variables to test**:\n- Set `npm_package` to `lodash`, `npm_version` to `4.17.20` → verdict: **block**\n- Set `npm_package` to `express`, `npm_version` to `4.18.2` → verdict: **allow**\n- The difference is instant and obvious"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var json = pm.response.json();",
+                  "pm.test('Dependency verdict returned', function () {",
+                  "  pm.expect(json.verdict).to.be.oneOf(['block', 'warn', 'allow']);",
+                  "});",
+                  "console.log('');",
+                  "console.log('🚫 DEPENDENCY CHECK:');",
+                  "console.log('  Package:', pm.environment.get('npm_package') + '@' + pm.environment.get('npm_version'));",
+                  "console.log('  Verdict:', (json.verdict || '?').toUpperCase());",
+                  "console.log('  Summary:', json.summary || '');",
+                  "(json.reasons || []).forEach(function(r) {",
+                  "  console.log('  Reason:', r);",
+                  "});",
+                  "(json.blocked_packages || []).forEach(function(p) {",
+                  "  console.log('  Blocked:', p.name + '@' + (p.requested_specifier||'?'), '—', (p.reasons||[]).join(', '));",
+                  "});",
+                  "",
+                  "if (json.verdict === 'block') {",
+                  "  pm.test('Correctly blocked vulnerable package', function () {",
+                  "    pm.expect(json.blocked_packages.length).to.be.above(0);",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2c. Review an implementation plan against team history",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"context_id\": \"{{context_id}}\",\n  \"plan\": \"Implementation plan for Stripe webhook handler:\\n1. Add /webhooks/stripe route to webhook.py\\n2. Verify Stripe-Signature header using stripe.Webhook.construct_event()\\n3. Route payment_intent.succeeded and charge.refunded to handlers\\n4. Store result in database\\n5. Return 200 for all known event types\\n6. Add unit tests for each handler\"\n}"
+            },
+            "url": "{{base_url}}/v1/mcp_security/plan_check",
+            "description": "**[Presenter — say this]** \"The developer has a plan. Before they write a line, the platform reviews it — not against generic best practices, but against this team's actual incident history.\"\n\n**[What to show in the response]**\n- `status`: `incomplete` or `ok`\n- `missing_controls`: what the plan forgot that the team's history says is required\n- `cited_policy`: which ADR or incident the finding comes from\n\n**[WOW moment]** \"See that finding? It came from INC-001 — the double-charge incident from 10 days ago. The plan reviewer knows about that incident because Brain ingested it. A generic linter would never catch this — it's team-specific knowledge.\"\n\n**Note**: This call uses the `context_id` from request 2a. Run 2a first — it auto-saves the context_id."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var json = pm.response.json();",
+                  "pm.test('Plan check returned status', function () {",
+                  "  pm.expect(json.status || json.verdict).to.exist;",
+                  "});",
+                  "console.log('');",
+                  "console.log('📋 PLAN REVIEW:');",
+                  "console.log('  Status:', json.status || json.verdict || '?');",
+                  "var findings = json.missing_controls || json.findings || [];",
+                  "console.log('  Gaps found:', findings.length);",
+                  "findings.forEach(function(f) {",
+                  "  console.log('  ⚠️', (typeof f === 'string' ? f : (f.control || f.title || JSON.stringify(f))).slice(0,100));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2d. Record a team decision — Brain will remember",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"decision\": \"must_fix_later\",\n  \"category\": \"missing_timeout\",\n  \"where\": \"src/webhook.py:notify_internal_service\",\n  \"justification\": \"The internal notify service doesn't support request timeouts yet. Accepted as a known limitation. Engineering to address in sprint 24 (2026-06-10). Risk: low — internal service only, no external data exposure.\",\n  \"peril\": {\n    \"P\": 1,\n    \"E\": 1,\n    \"R\": 1,\n    \"I\": 1,\n    \"L\": 1,\n    \"total\": 5\n  }\n}"
+            },
+            "url": "{{base_url}}/v1/mcp_security/decisions",
+            "description": "**[Presenter — say this]** \"The developer knows about one issue but is making a conscious engineering call to accept it for now. They record it here. Watch what happens next.\"\n\n**[What to show in the response]**\n- HTTP 201 — decision stored\n\n**[Then run 2e immediately after]**\n- Ask Brain: 'What decisions did the team make today?' — Brain will cite this decision\n\n**[WOW moment]** \"This decision is now in Brain. Future Cursor sessions on this repo will see it and won't re-flag this issue. And if sprint 24 passes without a fix, Brain will surface it again automatically. The AI has memory.\""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Decision recorded', function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+                  "});",
+                  "console.log('');",
+                  "console.log('✅ DECISION RECORDED IN BRAIN');",
+                  "console.log('  Future sessions on this repo will not re-flag this.');",
+                  "var json = pm.response.json();",
+                  "console.log('  Atom ID:', json.atom_id || json.id || '(see Brain graph)');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2e. Brain remembered — ask what the team decided today",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"What engineering decisions did the team make recently in the brain-payment-api repo? Include any accepted trade-offs or known limitations.\",\n  \"intent_hint\": \"design_history\",\n  \"context\": { \"repo\": \"{{repo}}\" },\n  \"explain\": true\n}"
+            },
+            "url": "{{base_url}}/v1/brain/ask",
+            "description": "**[Presenter — say this]** \"Now I'll ask Brain what decisions the team made. This is immediately after we just recorded the timeout decision.\"\n\n**[What to show]**\n- The decision from 2d should appear in the citations\n- Brain synthesises it into a readable answer\n\n**[WOW moment]** \"Brain learned from this session in real time. A new developer joining tomorrow will ask this exact question and see that decision. They won't have to dig through Jira tickets or ask on Slack.\"\n\nThis closes the loop: the AI helped → the decision was recorded → the AI remembers."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var json = pm.response.json();",
+                  "pm.test('Brain returned decisions', function () {",
+                  "  pm.expect((json.citations || []).length).to.be.above(0);",
+                  "});",
+                  "console.log('');",
+                  "console.log('🧠 BRAIN REMEMBERS:');",
+                  "console.log('  Citations:', (json.citations||[]).length);",
+                  "console.log('  Answer excerpt:', (json.answer||'').slice(0, 300));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "📊 3 — Audit Trail (What Did the AI Do?)",
+      "description": "Engineering managers and compliance teams: every AI action is logged here.\n\n**[Presenter]** Say: \"Here's what compliance and security teams care about — a full cryptographic audit trail of every AI coding action.\"",
+      "item": [
+        {
+          "name": "3a. Submit session audit trace",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"conversation_id\": \"demo-postman-session-{{$timestamp}}\",\n  \"repo_name\": \"{{repo}}\",\n  \"commit_sha\": \"feat/stripe-webhook-handler\",\n  \"files\": [\n    {\n      \"file_path\": \"src/webhook.py\",\n      \"start_line\": 1,\n      \"end_line\": 100,\n      \"contributor_type\": \"ai\",\n      \"model_id\": \"claude-sonnet-4-5\",\n      \"content_hash\": \"a3f7d2e1b8c4\"\n    },\n    {\n      \"file_path\": \"tests/test_webhook.py\",\n      \"start_line\": 1,\n      \"end_line\": 80,\n      \"contributor_type\": \"ai\",\n      \"model_id\": \"claude-sonnet-4-5\",\n      \"content_hash\": \"c9b1a4f2e7d3\"\n    }\n  ]\n}"
+            },
+            "url": "{{base_url}}/v1/metrics/agent-trace",
+            "description": "**[Presenter — say this]** \"Every file the AI touched, every line it wrote, is recorded here with a cryptographic hash.\"\n\n**[What to show]**\n- HTTP 200/201 — trace stored\n- This is what your compliance auditor sees when they ask 'what did the AI write?'\n\n**[WOW moment]** \"This answers GDPR Article 22, EU AI Act Article 13, and SOC2 CC6.8 in one API call: 'What did your AI system do, and can you prove it?'\""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trace recorded', function () {",
+                  "  pm.expect(pm.response.code).to.be.below(300);",
+                  "});",
+                  "console.log('');",
+                  "console.log('📊 AUDIT TRAIL:');",
+                  "console.log('  Trace stored for repo:', pm.environment.get('repo'));",
+                  "console.log('  2 files logged with AI attribution and content hashes');"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "🏛️ 4 — Engineering Leadership View",
+      "description": "The board-level questions. What's our compliance posture? What's shipping? What are our risks?\n\n**[Presenter]** Say: \"Finally — what a CTO or VP Engineering sees from this platform.\"",
+      "item": [
+        {
+          "name": "4a. What is our real-time SOC2 posture?",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/v1/compliance/coverage?framework=soc2&since=90d&remediation=true&executive=true",
+              "host": ["{{base_url}}"],
+              "path": ["v1", "compliance", "coverage"],
+              "query": [
+                { "key": "framework", "value": "soc2" },
+                { "key": "since", "value": "90d" },
+                { "key": "remediation", "value": "true" },
+                { "key": "executive", "value": "true" }
+              ]
+            },
+            "description": "**[Presenter — say this]** \"One API call. Real-time SOC2 coverage from actual engineering activity — not a survey, not a spreadsheet.\"\n\n**[What to show]**\n- `overall_coverage_pct` — your current SOC2 coverage percentage\n- `total_controls` — how many controls are being tracked\n- `gap_count` — controls with evidence gaps\n- `controls` — per-control breakdown with `status`, `evidence_count`, `remediation` suggestions\n- `chain_hash` — tamper-evident receipt: this report can be handed to an auditor\n\n**[WOW moment]** \"This is not a static report. It updates every time a developer ships code. It updates every time a PR is merged. When your auditor asks for SOC2 evidence, you send this URL — not a spreadsheet.\"\n\n**Note**: framework can be changed to `iso27001` or `eu_ai_act` for different views"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var json = pm.response.json();",
+                  "pm.test('Coverage report returned', function () {",
+                  "  pm.expect(json.framework).to.exist;",
+                  "});",
+                  "pm.test('Has tamper-evident chain hash', function () {",
+                  "  pm.expect(json.chain_hash).to.match(/^[a-f0-9]{64}$/);",
+                  "});",
+                  "console.log('');",
+                  "console.log('🏛️ SOC2 POSTURE:');",
+                  "console.log('  Framework:', json.framework);",
+                  "console.log('  Coverage:', json.overall_coverage_pct + '%');",
+                  "console.log('  Controls tracked:', json.total_controls);",
+                  "console.log('  Gaps:', json.gap_count);",
+                  "console.log('  Chain hash:', (json.chain_hash||'').slice(0,16) + '... (auditor-ready)');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4b. What are the biggest compliance gaps?",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"Which SOC2 controls have the biggest evidence gaps right now? What should the engineering team prioritise to improve our compliance posture this quarter?\",\n  \"intent_hint\": \"compliance_evidence\",\n  \"context\": { \"repo\": \"{{repo}}\" },\n  \"explain\": true\n}"
+            },
+            "url": "{{base_url}}/v1/brain/ask",
+            "description": "**[Presenter — say this]** \"Same question a CISO asks before a board meeting. 'Where are our biggest compliance gaps?' Plain English.\"\n\n**[What to show]**\n- Brain synthesises the gap analysis into actionable priorities\n- Citations trace each gap to real evidence (or lack of it)\n- The answer is ready to paste into a board deck\n\n**[WOW moment]** \"Your compliance team used to spend 2 weeks before every audit preparing this. Brain does it in real time, from real engineering data, on demand.\""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var json = pm.response.json();",
+                  "pm.test('Compliance gaps returned', function () {",
+                  "  pm.expect(json.answer).to.be.a('string').with.length.above(20);",
+                  "});",
+                  "console.log('');",
+                  "console.log('🔍 COMPLIANCE GAPS (for board deck):');",
+                  "console.log(json.answer ? json.answer.slice(0, 400) : 'No answer');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4c. What is shipping right now?",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"What code changes are in flight right now in brain-payment-api? Summarise the open PRs, their readiness, and any risks.\",\n  \"intent_hint\": \"pr_value\",\n  \"context\": { \"repo\": \"{{repo}}\" },\n  \"explain\": true\n}"
+            },
+            "url": "{{base_url}}/v1/brain/ask",
+            "description": "**[Presenter — say this]** \"As an engineering leader — 'What's actually shipping right now in the payment service?'\"\n\n**[What to show]**\n- Brain should surface PR #3 (Stripe webhook handler, open)\n- Context: who opened it, what it does, any risks flagged by prior MCP sessions\n\n**[WOW moment]** \"Brain connects your open PRs to the incidents that motivated them, to the decisions made during development, to the tests that cover them. One API call gives you the full picture of what's shipping and why.\"\n\n**Expected**: mentions PR #3 (feat/stripe-webhook-handler), references ADR-022"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var json = pm.response.json();",
+                  "pm.test('PR context returned', function () {",
+                  "  pm.expect(json.answer || json.citations).to.exist;",
+                  "});",
+                  "console.log('');",
+                  "console.log('🚀 WHAT IS SHIPPING:');",
+                  "console.log((json.answer||'No answer').slice(0, 300));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "⚡ 5 — Speed Run (All 3 WOW Moments, 3 minutes)",
+      "description": "Use this folder for a rapid demo when you have only 3 minutes. Three requests. Three wow moments. One story.\n\n**[Presenter]** Say: \"I have 3 minutes. Let me show you the three things that make customers say yes.\"",
+      "item": [
+        {
+          "name": "⚡ WOW 1 — Brain knows about last week's incident",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"task\": \"Add a Stripe webhook handler for payment events\",\n  \"files_touched\": [\"webhook.py\", \"payment.py\"],\n  \"repo_signals\": { \"repo\": \"{{repo}}\" }\n}"
+            },
+            "url": "{{base_url}}/v1/mcp_security/intent",
+            "description": "**Run this. Point to `brain_context.recent_incidents` in the response.**\n\n**Say**: \"The developer typed 8 words. Cursor already knows about the production incident from 6 days ago, who owns the code, and what prior AI sessions flagged. Before a single line was written.\"\n\n**What to point at**:\n```json\n{\n  \"brain_context\": {\n    \"recent_incidents\": [\n      { \"summary\": \"PROD INCIDENT 2026-05-22: Stripe webhook replay attack...\" },\n      { \"summary\": \"INC-001 P1 — Stripe charge endpoint double-billed...\" }\n    ],\n    \"code_owners\": [\n      { \"name\": \"Jimil Joshi\" },\n      { \"name\": \"Priya Sharma\" }\n    ]\n  }\n}\n```"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.context_id) pm.environment.set('context_id', json.context_id);",
+                  "var bc = json.brain_context || {};",
+                  "console.log('⚡ WOW 1 RESULT:');",
+                  "console.log('Incidents Brain found:', (bc.recent_incidents||[]).length);",
+                  "console.log('Code owners:', (bc.code_owners||[]).map(function(o){return o.name||'?';}));",
+                  "(bc.recent_incidents||[]).slice(0,2).forEach(function(i){",
+                  "  console.log('  •', (i.summary||'').slice(0,80));",
+                  "});",
+                  "pm.test('WOW 1: Brain found incidents', function() {",
+                  "  pm.expect((bc.recent_incidents||[]).length).to.be.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "⚡ WOW 2 — Vulnerable package blocked instantly",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"source\": \"mcp\",\n  \"install_command\": \"npm install lodash@4.17.20\",\n  \"package_manager\": \"npm\",\n  \"packages\": [{\n    \"ecosystem\": \"npm\",\n    \"name\": \"lodash\",\n    \"requested_specifier\": \"4.17.20\",\n    \"dependency_group\": \"runtime\"\n  }]\n}"
+            },
+            "url": "{{base_url}}/v1/mcp_security/verify_dependencies",
+            "description": "**Run this. Point to `verdict: block`.**\n\n**Say**: \"Developer thinks: I need lodash. They typed it. They never touched package.json. It's already blocked. That's the only moment it's free to stop.\"\n\n**Expected response**:\n```json\n{ \"verdict\": \"block\", \"summary\": \"Blocked 1 package.\" }\n```"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var json = pm.response.json();",
+                  "console.log('⚡ WOW 2 RESULT: verdict =', json.verdict);",
+                  "pm.test('WOW 2: Package blocked', function() {",
+                  "  pm.expect(json.verdict).to.eql('block');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "⚡ WOW 3 — Ask in plain English, get team knowledge back",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"What do we know about Stripe webhook security in this codebase? Include any incidents, team decisions, and ADRs.\",\n  \"intent_hint\": \"design_history\",\n  \"context\": { \"repo\": \"{{repo}}\" },\n  \"explain\": true\n}"
+            },
+            "url": "{{base_url}}/v1/brain/ask",
+            "description": "**Run this. Point to `citations` — each one is a real source.**\n\n**Say**: \"A new developer asked one question. Brain answered from your team's real Slack messages, your real postmortems, your real ADRs. Not from the internet. From your organisation's memory.\"\n\n**What to point at**:\n- Number of citations (typically 8–15)\n- Citation types: slack_message, incident, policy — all real atoms\n- `chain_hash` — cryptographic proof this came from real data\n\n**Closing line**: \"ChatGPT answers from the internet. Brain answers from your team. That's the product.\""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var json = pm.response.json();",
+                  "var citations = json.citations || [];",
+                  "console.log('⚡ WOW 3 RESULT:');",
+                  "console.log('  Citations:', citations.length);",
+                  "console.log('  Chain hash:', (json.chain_hash||'').slice(0,30));",
+                  "citations.slice(0,5).forEach(function(c) {",
+                  "  console.log('  →', '[' + (c.type||'?') + ']', (c.headline||c.atom_id||'?').slice(0,70));",
+                  "});",
+                  "pm.test('WOW 3: Brain returned grounded answer', function() {",
+                  "  pm.expect(citations.length).to.be.above(0);",
+                  "  pm.expect(json.chain_hash).to.match(/^(sha256:)?[a-f0-9]+/);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

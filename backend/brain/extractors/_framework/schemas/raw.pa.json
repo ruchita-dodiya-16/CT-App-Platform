@@ -1,0 +1,22 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://cognitivtrust.com/brain/schemas/envelope/raw.pa.json",
+  "title": "raw.pa envelope",
+  "description": "Project Analysis pipeline output. Carries threats, services, data stores, trust boundaries.",
+  "allOf": [
+    { "$ref": "./_base.json" },
+    {
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["pa_run_complete", "pa_run_started", "pa_run_failed"]
+        },
+        "source_run_id": { "type": ["string", "integer", "null"] },
+        "services": { "type": "array" },
+        "data_stores": { "type": "array" },
+        "trust_boundaries": { "type": "array" },
+        "threats": { "type": "array" }
+      }
+    }
+  ]
+}

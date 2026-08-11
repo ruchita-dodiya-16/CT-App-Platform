@@ -1,0 +1,15 @@
+{
+  "id": "ownership_004",
+  "bucket": "ownership",
+  "strategy": "slack_qa",
+  "input": {
+    "org_id": 1,
+    "query": "Who is on-call for the platform team this week?"
+  },
+  "expectations": {
+    "must_cite_atom_ids": ["person:carol", "team:platform"],
+    "min_precision_at_10": 0.85,
+    "max_latency_ms_p95": 3000
+  },
+  "tags": ["ownership", "oncall"]
+}

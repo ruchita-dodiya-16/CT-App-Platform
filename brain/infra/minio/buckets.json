@@ -1,0 +1,34 @@
+{
+  "buckets": [
+    {
+      "name": "brain-raw",
+      "purpose": "Raw inbound payloads (immutable). One key per (source, sha256).",
+      "lifecycle_days": 90,
+      "versioning": false
+    },
+    {
+      "name": "brain-artifacts",
+      "purpose": "Long-form derived artifacts (full code snippets, full reports).",
+      "lifecycle_days": 365,
+      "versioning": true
+    },
+    {
+      "name": "brain-cache",
+      "purpose": "Per-feed last-known-good cache (ADR-012).",
+      "lifecycle_days": 30,
+      "versioning": false
+    },
+    {
+      "name": "brain-backups",
+      "purpose": "Nightly Neo4j + Postgres-brain dump.",
+      "lifecycle_days": 30,
+      "versioning": true
+    },
+    {
+      "name": "brain-eval-fixtures",
+      "purpose": "Promptfoo + golden-set inputs / expected outputs.",
+      "lifecycle_days": null,
+      "versioning": true
+    }
+  ]
+}

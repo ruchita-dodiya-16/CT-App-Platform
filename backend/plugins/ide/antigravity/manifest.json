@@ -1,0 +1,29 @@
+{
+  "plugin_id": "antigravity",
+  "display_name": "Antigravity",
+  "description": "Next-generation IDE with first-class governance awareness",
+  "category": "ide",
+  "icon_url": "/static/plugin-icons/antigravity.png",
+  "color": "#4285F4",
+  "order": 30,
+  "status": "coming_soon",
+  "status_label": "Coming Soon",
+  "capabilities": ["send_instructions", "receive_instructions", "receive_events"],
+  "credential_type": "api_key",
+  "supports_refresh": true,
+  "connect_flow": {
+    "type": "none"
+  },
+  "scopes_display": [],
+  "setup_sections": [
+    {
+      "type": "setup_guide",
+      "steps": [
+        "Install the CognitivTrust plugin from the Antigravity marketplace",
+        "Copy the API key from the setup page",
+        "Paste the API key in the plugin settings",
+        "Antigravity will automatically connect and start receiving governance hooks"
+      ]
+    }
+  ]
+}

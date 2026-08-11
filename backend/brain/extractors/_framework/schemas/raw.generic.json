@@ -1,0 +1,15 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://cognitivtrust.com/brain/schemas/envelope/raw.generic.json",
+  "title": "raw.generic envelope",
+  "description": "Generic-connector framework events (ADR-011). Schema is intentionally loose; downstream extractor validates per config.",
+  "allOf": [
+    { "$ref": "./_base.json" },
+    {
+      "properties": {
+        "kind": { "type": "string" },
+        "config_id": { "type": ["string", "integer"] }
+      }
+    }
+  ]
+}

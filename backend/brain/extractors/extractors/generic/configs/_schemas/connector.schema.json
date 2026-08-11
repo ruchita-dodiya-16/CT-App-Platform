@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://brain.local/schemas/connector.schema.json",
+  "title": "GenericConnectorConfig",
+  "type": "object",
+  "required": ["config_id", "org_id", "transport", "atom_type", "field_map"],
+  "additionalProperties": false,
+  "properties": {
+    "config_id": { "type": "string", "pattern": "^[a-z0-9_\\-]{3,64}$" },
+    "org_id": { "type": "integer", "minimum": 1 },
+    "label": { "type": "string", "maxLength": 128 },
+    "description": { "type": "string", "maxLength": 512 },
+    "transport": { "enum": ["webhook", "polling"] },
+    "url": { "type": "string", "format": "uri" },
+    "headers": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "auth": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": { "enum": ["none", "bearer", "basic", "api_key"] },
+        "secret_ref": { "type": "string" },
+        "header": { "type": "string" }
+      }
+    },
+    "poll_interval_seconds": { "type": "integer", "minimum": 60, "maximum": 86400 },
+    "mode": { "enum": ["dry_run", "live"] },
+    "atom_type": {
+      "enum": [
+        "external_intel",
+        "discussion",
+        "decision",
+        "incident",
+        "threat",
+        "policy",
+        "code",
+        "review",
+        "feedback",
+        "agent"
+      ]
+    },
+    "event_kind": { "type": "string", "maxLength": 64 },
+    "records_path": { "type": "string" },
+    "field_map": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": { "type": "string", "maxLength": 256 }
+    },
+    "payload_schema": { "type": "object" }
+  }
+}

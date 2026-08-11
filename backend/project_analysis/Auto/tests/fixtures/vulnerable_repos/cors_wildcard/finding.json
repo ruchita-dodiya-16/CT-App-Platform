@@ -1,0 +1,22 @@
+{
+  "id": "vuln-cors-wildcard-001",
+  "title": "Wildcard CORS configuration",
+  "threat_description": "CORS policy allows requests from all origins via wildcard",
+  "categories": ["configuration"],
+  "archetype": "runtime_exposure_mismatch",
+  "severity": "medium",
+  "confidence": 0.90,
+  "locations": [
+    {
+      "repo": "test-org/vuln-repo",
+      "file": "test-org/vuln-repo/codebase/app.py",
+      "lines": "9-15",
+      "role": "sink"
+    }
+  ],
+  "evidence": "allow_origins=['*']",
+  "attack": {"entry": "cross-origin request", "path": ["XHR from attacker domain"], "sink": "CORS middleware"},
+  "exploit": "Cross-site request forgery or credential theft via wildcard CORS",
+  "impact": "Sensitive data exposure to attacker-controlled domains",
+  "fix": "Replace allow_origins=['*'] with specific allowed origins from environment variable"
+}

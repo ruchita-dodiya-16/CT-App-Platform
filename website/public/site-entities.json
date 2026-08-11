@@ -1,0 +1,97 @@
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "https://cognitivtrust.com/#organization",
+      "name": "CognitivTrust",
+      "url": "https://cognitivtrust.com/",
+      "logo": "https://cognitivtrust.com/ct_logo_icon.svg",
+      "email": "hello@cognitivtrust.com",
+      "sameAs": [
+        "https://github.com/cognitivtrust"
+      ],
+      "contactPoint": [
+        {
+          "@type": "ContactPoint",
+          "contactType": "sales",
+          "email": "hello@cognitivtrust.com",
+          "url": "https://cognitivtrust.com/contact/"
+        }
+      ]
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://cognitivtrust.com/#website",
+      "url": "https://cognitivtrust.com/",
+      "name": "CognitivTrust",
+      "publisher": {
+        "@id": "https://cognitivtrust.com/#organization"
+      }
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://cognitivtrust.com/#product",
+      "name": "CognitivTrust",
+      "applicationCategory": "SecurityApplication",
+      "operatingSystem": "Web",
+      "url": "https://cognitivtrust.com/",
+      "description": "Security infrastructure layer for AI-assisted software development with prompt-time guardrails, pull request review, CI/CD gates, threat modeling, provenance, and SDLC security memory.",
+      "creator": {
+        "@id": "https://cognitivtrust.com/#organization"
+      },
+      "featureList": [
+        "Prompt-time and IDE-time security guardrails",
+        "Pull request security review",
+        "CI/CD security gates",
+        "Threat modeling as code",
+        "Unified scanner triage",
+        "AI code provenance",
+        "SDLC security memory",
+        "SSO, RBAC, audit logs, and data residency controls"
+      ]
+    },
+    {
+      "@type": "OfferCatalog",
+      "@id": "https://cognitivtrust.com/#pricing",
+      "name": "CognitivTrust pricing",
+      "url": "https://cognitivtrust.com/pricing/",
+      "itemListElement": [
+        {
+          "@type": "Offer",
+          "name": "Early Stage",
+          "price": "0",
+          "priceCurrency": "USD",
+          "url": "https://cognitivtrust.com/pricing/"
+        },
+        {
+          "@type": "Offer",
+          "name": "Growth",
+          "price": "5000",
+          "priceCurrency": "USD",
+          "priceSpecification": {
+            "@type": "UnitPriceSpecification",
+            "price": "5000",
+            "priceCurrency": "USD",
+            "billingDuration": "P1M"
+          },
+          "url": "https://cognitivtrust.com/pricing/"
+        },
+        {
+          "@type": "Offer",
+          "name": "Enterprise",
+          "url": "https://cognitivtrust.com/pricing/"
+        }
+      ]
+    },
+    {
+      "@type": "CollectionPage",
+      "@id": "https://cognitivtrust.com/docs/#page",
+      "url": "https://cognitivtrust.com/docs/",
+      "name": "CognitivTrust Documentation Overview",
+      "about": {
+        "@id": "https://cognitivtrust.com/#product"
+      }
+    }
+  ]
+}

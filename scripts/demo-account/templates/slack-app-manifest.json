@@ -1,0 +1,142 @@
+{
+  "display_information": {
+    "name": "CognitivTrust",
+    "description": "The Autonomous Security Infra",
+    "background_color": "#06060b",
+    "long_description": "CognitivTrust for Slack is the chat integration for the CognitivTrust platform. \r\n\r\nWhat it's for,\r\n\r\nGovernance and security awareness in-channel — surface important signals from your CognitivTrust org (for example governance-related outcomes, policy-related activity, and operational notices your deployment is configured to send).\r\n\r\nOperational visibility — keep security and platform admins informed when integrations or connection health matter to your team.\r\n\r\nFits your setup — connect using a Slack bot token and/or an Incoming Webhook URL and optional default channel configuration, as supported by the CognitivTrust Slack plugin.\r\n\r\nWho should use it,\r\n\r\nSecurity engineers, platform owners, and team leads who use CognitivTrust for AI governance, security workflows, and multi-integration automation (alongside GitHub, Azure DevOps, Jira, and IDE plugins) and want Slack as the notification layer."
+  },
+  "features": {
+    "app_home": {
+      "home_tab_enabled": true,
+      "messages_tab_enabled": false,
+      "messages_tab_read_only_enabled": true
+    },
+    "bot_user": {
+      "display_name": "CognitivTrust",
+      "always_online": true
+    }
+  },
+  "oauth_config": {
+    "redirect_urls": [
+      "https://dev-api.cognitivtrust.com/v1/auth/oauth/slack/callback",
+      "https://localhost/api/v1/auth/oauth/slack/callback",
+      "https://portia-semiautonomous-lillian.ngrok-free.dev/api/v1/auth/oauth/slack/callback",
+      "https://api.cognitivtrust.com/v1/auth/oauth/slack/callback",
+      "https://api-34.68.239.143.nip.io/v1/auth/oauth/slack/callback"
+    ],
+    "scopes": {
+      "bot": [
+        "app_mentions:read",
+        "bookmarks:read",
+        "bookmarks:write",
+        "channels:history",
+        "channels:join",
+        "channels:read",
+        "chat:write",
+        "chat:write.public",
+        "dnd:read",
+        "emoji:read",
+        "files:read",
+        "files:write",
+        "groups:history",
+        "groups:read",
+        "groups:write",
+        "im:history",
+        "im:read",
+        "im:write",
+        "incoming-webhook",
+        "links:read",
+        "links:write",
+        "lists:read",
+        "metadata.message:read",
+        "mpim:history",
+        "mpim:read",
+        "mpim:write",
+        "pins:read",
+        "reactions:read",
+        "reactions:write",
+        "search:read.users",
+        "team:read",
+        "usergroups:read",
+        "usergroups:write",
+        "users.profile:read",
+        "users:read",
+        "users:read.email",
+        "users:write"
+      ]
+    },
+    "pkce_enabled": false
+  },
+  "settings": {
+    "event_subscriptions": {
+      "request_url": "https://api.cognitivtrust.com/v1/plugins/slack/webhooks",
+      "bot_events": [
+        "app_home_opened",
+        "app_mention",
+        "app_uninstalled",
+        "assistant_thread_context_changed",
+        "assistant_thread_started",
+        "channel_created",
+        "channel_deleted",
+        "channel_history_changed",
+        "channel_id_changed",
+        "channel_left",
+        "channel_rename",
+        "channel_shared",
+        "channel_unshared",
+        "dnd_updated_user",
+        "email_domain_changed",
+        "file_change",
+        "file_created",
+        "file_deleted",
+        "file_public",
+        "file_shared",
+        "file_unshared",
+        "group_archive",
+        "group_deleted",
+        "group_history_changed",
+        "group_left",
+        "group_rename",
+        "im_history_changed",
+        "link_shared",
+        "member_joined_channel",
+        "member_left_channel",
+        "message.channels",
+        "message.groups",
+        "message.im",
+        "message.mpim",
+        "message_metadata_deleted",
+        "message_metadata_posted",
+        "message_metadata_updated",
+        "pin_added",
+        "pin_removed",
+        "reaction_added",
+        "reaction_removed",
+        "subteam_created",
+        "subteam_members_changed",
+        "subteam_updated",
+        "team_domain_change",
+        "team_join",
+        "team_rename",
+        "tokens_revoked",
+        "user_change",
+        "user_huddle_changed",
+        "user_profile_changed"
+      ],
+      "metadata_subscriptions": [
+        {
+          "app_id": "A0AQSD5B5M0",
+          "event_type": "*"
+        }
+      ]
+    },
+    "interactivity": {
+      "is_enabled": true,
+      "request_url": "https://api.cognitivtrust.com/v1/plugins/slack/webhooks"
+    },
+    "org_deploy_enabled": false,
+    "socket_mode_enabled": false,
+    "token_rotation_enabled": false,
+    "is_mcp_enabled": false
+  }
+}

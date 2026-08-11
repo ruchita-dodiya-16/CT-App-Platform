@@ -1,0 +1,70 @@
+CognitivTrust — Daily Digest  [{{ payload.environment | upper }}]
+{{ payload.report_date.strftime('%A, %B ') }}{{ payload.report_date.day }}{{ payload.report_date.strftime(', %Y') }}
+{% if payload.app_host %}Environment : {{ payload.app_host }}
+{% endif %}{{ '=' * 50 }}
+
+ACTIVITY & GROWTH
+-----------------
+Unique users       : {{ payload.posthog.unique_users if not payload.posthog.error else 'N/A' }}
+Sessions           : {{ payload.posthog.total_sessions if not payload.posthog.error else 'N/A' }}
+Pageviews          : {{ payload.posthog.total_pageviews if not payload.posthog.error else 'N/A' }}
+New signups        : {{ payload.db.new_users if not payload.db.error else 'N/A' }}
+New organisations  : {{ payload.db.new_orgs if not payload.db.error else 'N/A' }}
+Total users        : {{ payload.db.total_users if not payload.db.error else 'N/A' }}
+
+{% if payload.posthog.top_pages and not payload.posthog.error %}
+TOP PAGES
+---------
+{% for page in payload.posthog.top_pages[:5] %}
+  {{ "%-40s" | format(page.pathname) }} {{ page.views }} views
+{% endfor %}
+{% endif %}
+
+{% if payload.posthog.top_countries and not payload.posthog.error %}
+GEOGRAPHY (by sessions)
+-----------------------
+{% for geo in payload.posthog.top_countries[:5] %}
+  {{ "%-30s" | format(geo.country) }} {{ geo.sessions }} sessions
+{% endfor %}
+{% endif %}
+
+RELIABILITY
+-----------
+Total errors  : {{ payload.sentry.total_errors if not payload.sentry.error else 'N/A' }}
+New issues    : {{ payload.sentry.new_issues if not payload.sentry.error else 'N/A' }}
+
+{% if payload.sentry.top_issues and not payload.sentry.error %}
+TOP ISSUES
+----------
+{% for issue in payload.sentry.top_issues[:5] %}
+  [{{ issue.count }}×] {{ issue.title | truncate(70) }}
+  {{ issue.url }}
+{% endfor %}
+{% endif %}
+
+{% if payload.correlations %}
+CROSS-TOOL CORRELATIONS
+-----------------------
+{% for c in payload.correlations %}
+  {{ loop.index }}. {{ c.sentry_issue.title | truncate(55) }} ({{ c.sentry_issue.count }}×)
+     Sentry  : {{ c.sentry_issue.url }}
+{% if c.posthog_session_url %}
+     Replay  : {{ c.posthog_session_url }}
+{% endif %}
+{% if c.logfire_trace_url %}
+     Trace   : {{ c.logfire_trace_url }}
+{% endif %}
+{% endfor %}
+{% endif %}
+
+AI WORKFLOWS
+------------
+{% if payload.logfire.available %}
+Workflows run : {{ payload.logfire.ai_workflows_run }}
+Total tokens  : {{ payload.logfire.ai_total_tokens }}
+{% else %}
+Logfire integration pending — AI workflow metrics will appear here once enabled.
+{% endif %}
+
+---
+CognitivTrust Platform  |  {{ payload.environment | upper }}  |  Report date: {{ payload.report_date }}

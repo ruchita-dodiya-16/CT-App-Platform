@@ -1,0 +1,7 @@
+# MkDocs and plugins required by mkdocs.yml.
+# Pinned to minor versions that are known to work together; bump deliberately.
+mkdocs==1.6.1
+mkdocs-material==9.5.44
+pymdown-extensions==10.11.2
+mkdocs-git-revision-date-localized-plugin==1.2.9
+pygments==2.18.0

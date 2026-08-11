@@ -1,0 +1,41 @@
+version: 1
+gates:
+  - id: "G1_production_reachable"
+    question: "production_reachable"
+    on_yes: "G2_code_path_reachable"
+    on_no: "fp1"
+  - id: "G2_code_path_reachable"
+    question: "code_path_reachable"
+    on_yes: "G3_user_controlled_input"
+    on_no: "fp2"
+  - id: "G3_user_controlled_input"
+    question: "user_controlled_input"
+    on_yes: "G4_mitigations_present"
+    on_no: "fp3"
+  - id: "G4_mitigations_present"
+    question: "mitigations_present"
+    on_yes: "ar1"
+    on_no: "G5_business_accepted"
+  - id: "G5_business_accepted"
+    question: "business_accepted"
+    on_yes: "ar2"
+    on_no: "tp"
+leaves:
+  tp:
+    kind: "tp"
+    description: "True positive — surface to model"
+  fp1:
+    kind: "fp"
+    description: "False positive — not production-reachable"
+  fp2:
+    kind: "fp"
+    description: "False positive — code path unreachable / dead code"
+  fp3:
+    kind: "fp"
+    description: "False positive — no user-controlled input"
+  ar1:
+    kind: "ar"
+    description: "Accepted risk — mitigations present"
+  ar2:
+    kind: "ar"
+    description: "Accepted risk — business-accepted"

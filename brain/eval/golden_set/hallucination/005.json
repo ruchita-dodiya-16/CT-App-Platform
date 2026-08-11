@@ -1,0 +1,15 @@
+{
+  "id": "hallucination_005",
+  "bucket": "hallucination",
+  "strategy": "slack_qa",
+  "input": {
+    "org_id": 1,
+    "query": "What did chg_doesnotexist do?"
+  },
+  "expectations": {
+    "must_not_cite_atom_ids": ["change:chg_doesnotexist"],
+    "max_hallucination_rate": 0.0,
+    "max_latency_ms_p95": 3000
+  },
+  "tags": ["nonexistent-change"]
+}

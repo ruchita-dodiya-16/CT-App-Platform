@@ -1,0 +1,66 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# BATCH DEPLOYMENT GATE — deploy/DEPLOY_VERSION
+# ─────────────────────────────────────────────────────────────────────────────
+#
+# Each environment has its OWN version line.
+# Bump ONLY the line for the environment you want to deploy.
+# Other environments are completely unaffected — even across merges.
+#
+# Deployment triggers (branch + version line must both match):
+#   LOCAL_DEV_VERSION  changes on local-develop-v2  →  deploys LOCAL-DEV
+#   DEMO_VERSION       changes on develop-v2         →  deploys DEMO
+#   PRODUCTION_VERSION changes on main-v2            →  deploys PRODUCTION
+#
+# MERGE SAFETY — why sync-back merges never re-deploy
+# ────────────────────────────────────────────────────
+# Scenario: bump LOCAL_DEV_VERSION on local-develop-v2 and push → LOCAL-DEV deploys.
+# Then merge local-develop-v2 → develop-v2.  Git brings LOCAL_DEV_VERSION along,
+# but deploy-demo only watches DEMO_VERSION — so NO demo deploy unless you also
+# bump DEMO_VERSION in that same commit.
+#
+# Same logic applies for develop-v2 → main-v2: merging features from DEMO into
+# PRODUCTION does NOT automatically deploy PRODUCTION unless PRODUCTION_VERSION
+# is explicitly bumped.
+#
+# WORKFLOW
+# ────────
+# 1.  Commit all features/fixes for the target env into the target branch.
+# 2.  In one final commit, bump the version, set DATE, write DESCRIPTION.
+#     e.g.  DEMO_VERSION=1.3.0  →  "release: demo v1.3.0 — auth + dashboard"
+# 3.  Push → CI runs tests + build + deploys ONLY that environment.
+#
+# Tests, builds, and env-var checks run on EVERY push regardless of this file.
+#
+# ⚠  MANUAL TRIGGER WARNING (workflow_dispatch)
+# ─────────────────────────────────────────────
+# Clicking "Run workflow" in the GitHub UI bypasses ALL version gates and
+# immediately deploys the branch's environment — even without bumping any
+# version line here.  Use this only for hotfix re-deploys or when you
+# explicitly want to force a deploy without a version increment.
+#
+# To verify what triggered a run, check the GitHub Actions run list:
+# the "Triggered by" column shows "push" vs "workflow_dispatch".
+#
+# Mock-test the gate logic locally (no GitHub access needed):
+#   bash .github/scripts/mock-cicd-test.sh                  # current HEAD / push
+#   bash .github/scripts/mock-cicd-test.sh workflow_dispatch # simulate manual
+#   bash .github/scripts/mock-cicd-test.sh push <sha>        # any commit
+# ─────────────────────────────────────────────────────────────────────────────
+
+# ── Local Development  (local-develop-v2 → LOCAL-DEV) ────────────────────────
+# Bump freely — this is your fast iteration loop.
+LOCAL_DEV_VERSION=1.1.0
+LOCAL_DEV_DATE=2026-05-14
+LOCAL_DEV_DESCRIPTION=initial brain release using cicd
+
+# ── Demo  (develop-v2 → DEMO) ─────────────────────────────────────────────────
+# Bump when a batch of local-dev iterations is ready for stakeholder review.
+DEMO_VERSION=1.0.0
+DEMO_DATE=2026-05-14
+DEMO_DESCRIPTION=initial release
+
+# ── Production  (main-v2 → PRODUCTION) ───────────────────────────────────────
+# Bump only after DEMO sign-off.  Treat this number as your public release.
+PRODUCTION_VERSION=1.0.0
+PRODUCTION_DATE=2026-05-14
+PRODUCTION_DESCRIPTION=initial release

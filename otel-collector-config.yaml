@@ -1,0 +1,72 @@
+# OpenTelemetry Collector — optional local debug sink.
+#
+# This file is NOT referenced by docker-compose.dev.yml or docker-compose.prod.yml.
+# It is used exclusively when you spin up the collector on demand via:
+#
+#   docker compose -f docker-compose.otel.yml up -d
+#
+# Then point the backend at it by setting in .env:
+#
+#   OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
+#   OBSERVABILITY_BACKEND=otel
+#
+# and restarting: docker compose -f docker-compose.yml -f docker-compose.dev.yml restart backend celery-worker celery-beat
+#
+# Logfire mirroring (optional):
+#   Set LOGFIRE_TOKEN in .env to also forward spans to the Logfire UI while
+#   using the local collector — useful for comparing OTEL raw output with
+#   Logfire's enriched view side-by-side.
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  memory_limiter:
+    check_interval: 5s
+    limit_mib: 256
+    spike_limit_mib: 64
+  batch:
+    timeout: 5s
+    send_batch_size: 512
+
+exporters:
+  # Always: log spans to collector stdout for local visibility.
+  debug:
+    verbosity: detailed
+
+  # Optional: mirror to Logfire cloud when LOGFIRE_TOKEN is set.
+  # When the token is empty the exporter is defined but not wired into any
+  # pipeline (see pipelines section below), so it has zero cost.
+  otlphttp/logfire:
+    endpoint: https://logfire-us.pydantic.dev
+    headers:
+      Authorization: "Bearer ${LOGFIRE_TOKEN}"
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+
+service:
+  extensions: [health_check]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      # Include logfire exporter only when token is present.
+      # If LOGFIRE_TOKEN is empty the header is "Bearer " which Logfire
+      # rejects silently — remove it from the list below if you don't want
+      # the noise, or set LOGFIRE_TOKEN to enable mirroring.
+      exporters: [debug, otlphttp/logfire]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [debug]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [debug]

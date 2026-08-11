@@ -1,0 +1,79 @@
+version: "1.0"
+
+# Base confidence scores by fix candidate source type.
+# When FixCandidateSummary.base_pattern_confidence is set (from the FixPattern
+# registry), it takes precedence over these values.  These are only used when
+# no pattern-level base confidence is available.
+base_scores:
+  deterministic: 0.88
+  codemod: 0.80
+  llm: 0.55
+  manual: 0.60
+  unknown: 0.50
+  default: 0.60
+
+# Validation bonuses and penalties.
+# all_passed_bonus applies when ValidationSummary.all_required_passed is True.
+# Individual penalties apply for each failing check when not all passed.
+validation:
+  all_passed_bonus: 0.08
+  syntax_fail_penalty: -0.25
+  static_fail_penalty: -0.20
+  semantic_fail_penalty: -0.10
+  exploit_replay_fail_penalty: -0.12
+  invariants_fail_penalty: -0.08
+  diff_consistency_fail_penalty: -0.15
+  intent_bounds_fail_penalty: -0.10
+  # Exploit replay confidence blending:
+  #   delta = (exploit_validation.confidence - 0.5) * weight
+  # Only applied when exploit_replay_confidence is available.
+  exploit_confidence_blend_weight: 0.14
+  # Applied based on exploit_replay_status string ("fail" = NOT_BLOCKED,
+  # "unknown" = UNKNOWN).  Only when exploit_replay_confidence is available.
+  exploit_not_blocked_penalty: -0.10
+  exploit_unknown_penalty: -0.05
+
+# Diff size adjustments (based on diff_changed_lines, headers excluded).
+# Patches up to 150 lines (Tier-1 limit) should not be penalised for size.
+# The large_penalty only fires beyond large_min_lines, which is set above the
+# typical Tier-1 line limit so 20–150 line LLM patches are not downgraded.
+diff_size:
+  small_max_lines: 12
+  small_bonus: 0.05
+  large_min_lines: 150
+  large_penalty: -0.06
+
+# No structural penalty for LLM-generated candidates — tier is decided by
+# validation, simulation, and confidence floor (same as deterministic).
+ai_penalty: 0
+
+# Exploit-type / severity-specific adjustments.
+severity:
+  rce_penalty: -0.05
+  auth_bypass_unknown_replay_penalty: -0.04
+
+# Evidence-based adjustments.
+# These are ONLY applied when evidence.source != "stub" (real evidence exists).
+# With stub evidence (no Context Graph integration), these are skipped to
+# preserve exact backward compatibility with pre-v2 callers.
+evidence:
+  has_tests_bonus: 0.03
+  has_owner_bonus: 0.02
+  partial_penalty: -0.05
+  # Per unhealthy source penalty (multiplied by len(evidence.unhealthy_sources)).
+  unhealthy_source_penalty_per_source: -0.03
+  recent_incidents_penalty: -0.05
+  hot_path_no_tests_penalty: -0.05
+
+# Score caps (applied after adjustments, before final clamp).
+# LLM patches are not score-capped; evidence caps apply when source != "stub".
+caps:
+  llm_max_score: 1.0
+  partial_evidence_max_score: 0.90
+  recent_incidents_max_score: 0.85
+  unknown_source_max_score: 0.70
+
+# Final score clamp range (applied last).
+clamp:
+  min: 0.0
+  max: 1.0

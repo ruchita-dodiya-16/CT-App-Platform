@@ -1,0 +1,174 @@
+---
+# Session: Alex Nguyen — LOAN-2103 — E-signature flow (struggling)
+# Tier: ATTENTION
+# Story: Alex is implementing the e-signature integration for the borrower portal.
+#        High retry rate (3 retries on same prompt), context overload, session
+#        abandoned after 35 minutes.  Dashboard shows waste + low effectiveness.
+
+id: alex_loan2103_s1
+conversation_id: "a1b2c3d4-0006-5678-9abc-def123456706"
+developer_id: alex_nguyen
+repo_id: borrower_portal_api
+tier: attention
+initiative_key: LOAN-2103
+feature_tag: LOAN-2103
+branch_name: "feat/LOAN-2103-esignature-integration"
+model_id: "claude-sonnet-4-5"
+ide_source: cursor
+composer_mode: agent
+started_at: "2026-05-16T16:10:00"   # Saturday, ~11 days ago (weekend session)
+
+dominant_intent: feature_implementation
+work_category: feature
+work_summary: "Attempted e-signature flow integration — abandoned after context overload"
+effectiveness_score: 0.28
+context_compactions: 2
+subagent_count: 0
+end_reason: abandoned
+
+expected_dashboard_signals:
+  - "Low acceptance rate on LOAN-2103 (abandoned outcome)"
+  - "High retry rate visible in Session Effectiveness widget"
+  - "Context compactions = 2 — prompt overload signal"
+  - "Weekend activity spike"
+  - "Waste efficiency drops for LOAN-2103"
+
+traces:
+  - event_type: beforeSubmitPrompt
+    verdict: allow
+    offset_seconds: 0
+    prompt_intent: feature_implementation
+    prompt_complexity: high
+    intent_confidence: 0.78
+    input_tokens: null
+    output_tokens: null
+    prompt_text: >
+      Implement the complete DocuSign e-signature integration for the borrower portal.
+      Need: webhook handler, envelope creation, signer routing, completion callback,
+      status polling, error recovery, retry logic, audit logging, and email notification
+      on completion.  Also update the React components and add Cypress E2E tests.
+    pr_phase: pre_pr
+
+  - event_type: afterAgentResponse
+    verdict: allow
+    offset_seconds: 22
+    model_id: "claude-sonnet-4-5"
+    input_tokens: 8420
+    output_tokens: 3102
+    hook_latency_ms: 11
+    stop_status: thinking
+    loop_count: 1
+    context_usage_pct: 47.2
+    context_tokens: 94400
+    pr_phase: pre_pr
+    thought_summary: "Scope too large — partial plan for envelope creation only"
+
+  # First retry — same intent, slightly rephrased
+  - event_type: beforeSubmitPrompt
+    verdict: allow
+    offset_seconds: 145
+    prompt_intent: feature_implementation
+    prompt_complexity: high
+    intent_confidence: 0.71
+    input_tokens: null
+    output_tokens: null
+    pr_phase: pre_pr
+    prompt_text: >
+      The previous response didn't complete the webhook handler.  Focus only on
+      the DocuSign webhook handler: parse status event, update loan status in DB,
+      trigger notification.  TypeScript with tRPC.
+
+  - event_type: afterAgentResponse
+    verdict: allow
+    offset_seconds: 168
+    model_id: "claude-sonnet-4-5"
+    input_tokens: 9840
+    output_tokens: 2876
+    hook_latency_ms: 13
+    stop_status: thinking
+    loop_count: 2
+    context_usage_pct: 58.6
+    context_tokens: 117200
+    pr_phase: pre_pr
+
+  # Context compaction happens
+  - event_type: afterAgentResponse
+    verdict: allow
+    offset_seconds: 211
+    model_id: "claude-sonnet-4-5"
+    input_tokens: 11200
+    output_tokens: 1840
+    hook_latency_ms: 14
+    stop_status: context_compaction
+    loop_count: 3
+    context_usage_pct: 72.1
+    context_tokens: 144200
+    pr_phase: pre_pr
+
+  # Second retry — now confused, contradicting earlier plan
+  - event_type: beforeSubmitPrompt
+    verdict: allow
+    offset_seconds: 320
+    prompt_intent: feature_implementation
+    prompt_complexity: high
+    input_tokens: null
+    output_tokens: null
+    pr_phase: pre_pr
+    prompt_text: >
+      Forget the webhook approach — use polling instead.  Poll DocuSign API
+      every 30s for envelope status.  But also keep the webhook for completions.
+      Generate the polling client in src/routes/esignature.ts.
+
+  - event_type: afterAgentResponse
+    verdict: allow
+    offset_seconds: 342
+    model_id: "claude-sonnet-4-5"
+    input_tokens: 10980
+    output_tokens: 2340
+    hook_latency_ms: 15
+    stop_status: context_compaction
+    loop_count: 4
+    context_usage_pct: 81.4
+    context_tokens: 162800
+    pr_phase: pre_pr
+
+  - event_type: PostToolUse
+    verdict: allow
+    offset_seconds: 378
+    model_id: "claude-sonnet-4-5"
+    input_tokens: 5420
+    output_tokens: 1980
+    tool_duration_ms: 512
+    tool_output_summary: "write_file: src/routes/esignature.ts (partial — 62 lines)"
+    modified_files_count: 1
+    pr_phase: pre_pr
+
+  - event_type: beforeShellExecution
+    verdict: allow
+    offset_seconds: 402
+    tool_output_summary: "npx tsc --noEmit"
+    pr_phase: pre_pr
+
+  # TypeScript compile error — tests fail
+  - event_type: afterShellExecution
+    verdict: allow
+    offset_seconds: 428
+    exit_code: 2
+    tool_duration_ms: 8420
+    tool_output_summary: "8 TypeScript errors: missing types, undefined DocuSign SDK types"
+    pr_phase: pre_pr
+
+  # Session abandoned after repeated failures
+  - event_type: afterAgentResponse
+    verdict: allow
+    offset_seconds: 445
+    model_id: "claude-sonnet-4-5"
+    input_tokens: 7840
+    output_tokens: 980
+    generation_outcome: abandoned
+    stop_status: complete
+    loop_count: 5
+    context_usage_pct: 84.7
+    context_tokens: 169400
+    pr_phase: pre_pr
+    prompt_intent: feature_implementation

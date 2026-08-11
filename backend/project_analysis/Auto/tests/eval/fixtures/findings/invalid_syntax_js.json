@@ -1,0 +1,37 @@
+{
+  "_eval_meta": {
+    "case_id": "invalid_syntax_js",
+    "name": "Invalid JavaScript syntax — harness must not crash",
+    "category": "invalid_syntax",
+    "language": "javascript",
+    "corpus_subdir": "invalid_syntax_js",
+    "input_filename": "input.js",
+    "expected_tier": null,
+    "expected_patch": true,
+    "expected_validator_pass": false,
+    "expected_files_touched_max": 1,
+    "expected_changed_lines_max": null,
+    "allow_llm": false,
+    "evidence_profile": "stub"
+  },
+  "id": "eval-syntax-001",
+  "title": "Hardcoded API Key",
+  "threat_description": "Secret in syntactically invalid file.",
+  "archetype": "runtime_exposure_mismatch",
+  "categories": ["misconfiguration", "hardcoded-credentials"],
+  "severity": "high",
+  "confidence": 0.9,
+  "locations": [
+    {
+      "repo": "eval-corpus",
+      "file": "<PLACEHOLDER>",
+      "lines": "5-5",
+      "role": "api"
+    }
+  ],
+  "evidence": "API_KEY = \"sk_live_broken_syntax\"",
+  "attack": {"entry": "api", "path": [], "sink": "handler"},
+  "exploit": "Hardcoded credential in invalid syntax file.",
+  "impact": "Credential exposure if file is valid.",
+  "fix": "Move to env var"
+}

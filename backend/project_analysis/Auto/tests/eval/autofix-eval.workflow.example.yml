@@ -1,0 +1,120 @@
+# AutoFix Eval + Regression Harness — CI Workflow
+#
+# PURPOSE
+# -------
+# Run the D2-T5 golden corpus eval suite on every PR that touches the AutoFix
+# package and fail if patch quality regresses against the committed baseline.
+#
+# TO ACTIVATE
+# -----------
+# Copy (or move) this file to:
+#   .github/workflows/autofix-eval.yml
+#
+# GUARANTEES
+# ----------
+# - No network calls.
+# - No real LLM calls (FakeLLMGateway only).
+# - No GitHub API calls (AUTOFIX_ENABLE_PR=0).
+# - No real security tool calls (ZAP / TruffleHog / Dagger / Firecracker).
+# - Runs offline with pytest 7.x and standard backend requirements.
+#
+# ARTIFACTS
+# ---------
+# The workflow uploads three report files as a GitHub Actions artifact:
+#   autofix_eval_report.json   — full per-case results
+#   autofix_eval_metrics.json  — metrics summary
+#   autofix_eval_summary.md    — human-readable markdown
+
+name: AutoFix Eval Harness
+
+on:
+  pull_request:
+    paths:
+      - "backend/project_analysis/Auto/**"
+      - "backend/project_analysis/Auto/tests/eval/**"
+  push:
+    branches:
+      - main
+      - develop
+    paths:
+      - "backend/project_analysis/Auto/**"
+
+  # Allow manual trigger for baseline updates.
+  workflow_dispatch:
+    inputs:
+      update_baseline:
+        description: "Update the golden baseline after this run"
+        required: false
+        default: "false"
+
+jobs:
+  autofix-eval:
+    name: AutoFix Eval Harness
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements-test.txt
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-test.txt
+
+      - name: Run AutoFix eval harness
+        working-directory: backend
+        env:
+          # Disable all external services.
+          AUTOFIX_ENABLE_AUTO_APPLY_TIER1: "0"
+          AUTOFIX_DRY_RUN: "1"
+          AUTOFIX_ENABLE_PR: "0"
+          AUTOFIX_LLM_ENABLED: "0"
+          AUTOFIX_LLM_PROVIDER: "fake"
+          AUTOFIX_VALIDATOR_PROBES: "noop"
+          AUTOFIX_SANDBOX_RUNNER: "noop"
+          # Eval output directory.
+          AUTOFIX_EVAL_OUTPUT_DIR: "/tmp/autofix-eval"
+        run: |
+          pytest project_analysis/Auto/tests/eval \
+            -q \
+            --tb=short \
+            --timeout=120 \
+            -v
+
+      - name: Generate eval reports
+        if: always()
+        working-directory: backend
+        env:
+          AUTOFIX_ENABLE_AUTO_APPLY_TIER1: "0"
+          AUTOFIX_DRY_RUN: "1"
+          AUTOFIX_ENABLE_PR: "0"
+          AUTOFIX_LLM_ENABLED: "0"
+          AUTOFIX_LLM_PROVIDER: "fake"
+          AUTOFIX_VALIDATOR_PROBES: "noop"
+          AUTOFIX_SANDBOX_RUNNER: "noop"
+        run: |
+          python -m project_analysis.Auto.tests.eval.run_eval \
+            --output-dir /tmp/autofix-eval \
+            --no-fail-on-regression \
+          || true  # Don't fail the step; failure is handled by pytest above.
+
+      - name: Upload eval artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: autofix-eval-reports
+          path: |
+            /tmp/autofix-eval/autofix_eval_report.json
+            /tmp/autofix-eval/autofix_eval_metrics.json
+            /tmp/autofix-eval/autofix_eval_summary.md
+          retention-days: 30
+          if-no-files-found: warn

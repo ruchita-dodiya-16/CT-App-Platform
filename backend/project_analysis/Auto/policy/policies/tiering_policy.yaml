@@ -1,0 +1,147 @@
+version: "1.2"
+
+# Confidence thresholds for Tier-1 promotion.
+thresholds:
+  # Minimum confidence to qualify for Tier-1.
+  tier1_confidence_floor: 0.85
+  # Stricter floor for RCE exploit type.
+  tier1_rce_confidence_floor: 0.80
+  # Stricter floor for critical or catastrophic severity findings.
+  tier1_critical_confidence_floor: 0.80
+  # Minimum simulation confidence for Tier-1 when sim is available (v2 only).
+  tier1_sim_confidence_floor: 0.70
+  # When sim confidence is exceptionally high (>= this), allow up to
+  # max_tier1_changed_lines_sim_override lines for Tier-1 even if > 30.
+  tier1_sim_override_confidence: 0.90
+
+# Diff size limits for Tier-1.
+diff:
+  # Tier-1 patches must touch no more than this many changed lines.
+  # Tier-1 is allowed for safe, validated, behavior-preserving patches even
+  # when medium or large in size (up to 150 lines by default), as long as
+  # all validation, simulation, CI, and safety checks pass with high confidence.
+  # Override via AUTOFIX_TIER1_MAX_CHANGED_LINES or AUTOFIX_MAX_TIER1_CHANGED_LINES env var.
+  max_tier1_changed_lines: 150
+  # When LLM simulation confidence >= tier1_sim_override_confidence, allow
+  # patches up to this many lines to still qualify for Tier-1.
+  max_tier1_changed_lines_sim_override: 200
+  # Tier-2 upper bound for reviewable patches (beyond this is Tier-3 advisory).
+  max_tier2_changed_lines: 300
+
+# Hard gates that ALL must pass for a candidate to qualify for Tier-1.
+tier1_hard_gates:
+  # Source must be "deterministic" (not "llm", "unknown", "codemod").
+  requires_deterministic_source: true
+  # Syntax validation must pass.
+  requires_syntax_pass: true
+  # Static analysis must pass.
+  requires_static_pass: true
+  # Patch safety check must pass.
+  requires_patch_safety_pass: true
+  # Diff consistency check must pass.
+  requires_diff_consistency_pass: true
+  # Exploit replay must not be "fail" (NOT_BLOCKED); "pass", "unknown", or
+  # "not_run" are allowed for Tier-1 when simulation strongly passed.
+  # Setting to false lets the evaluator apply its simulation-aware logic
+  # (exploit_replay_not_run does NOT block Tier-1 when simulation passed).
+  requires_exploit_replay_not_failed: true
+  # Exploit confirmed BLOCKED is preferred, but "unknown" / "not_run" statuses
+  # should not prevent Tier-1 when LLM simulation passed with high confidence.
+  # The evaluator honours this gate but skips the exploit_status_missing/unknown
+  # reasons when simulation_passed=True, so safe LLM patches are not penalised
+  # for lack of an exploit probe.
+  requires_exploit_blocked: true
+  # Confidence must be at or above tier1_confidence_floor.
+  requires_confidence_above_floor: true
+  # Maximum number of files a Tier-1 patch may touch.
+  # Override via AUTOFIX_TIER1_MAX_FILES / AUTOFIX_MAX_TIER1_FILES env var.
+  max_files_touched: 5
+  # Tier-2 max changed lines — beyond this a patch goes to Tier 3.
+  # Override via AUTOFIX_TIER2_MAX_CHANGED_LINES env var.
+  max_tier2_changed_lines: 300
+  # Tier-2 max files — beyond this a patch goes to Tier 3.
+  # Override via AUTOFIX_TIER2_MAX_FILES env var.
+  max_tier2_files: 10
+  # LLM source blocks are removed. Any source may reach Tier-1.
+  blocks_llm_source: false
+  blocks_ai_generated: false
+  # Bounded LLM no longer requires a deterministic anchor for Tier-1.
+  bounded_llm_requires_deterministic_anchor: false
+  # Simulation is required for LLM patches when repair_loop_v2 is active.
+  # When AUTOFIX_LLM_REPAIR_LOOP_V2=1, simulation_passed is always populated
+  # by the repair loop so this gate is effectively always applied for v2 patches.
+  # Set to false only if you want to skip simulation entirely (not recommended).
+  requires_simulation_for_bounded_llm: true
+  requires_simulation_for_llm: true
+
+# Tier-3 escalation rules for large/risky LLM patches.
+# A patch that exceeds the hard Tier-1 limit AND the sim-override limit, or
+# belongs to a critical/catastrophic finding AND is large, is escalated to
+# Tier-3 rather than Tier-2 when the simulation confidence is not exceptional.
+# NOTE: "high" severity is intentionally excluded here — high severity findings
+# are allowed to be Tier 1 (or Tier 2 at worst) when patches are safe,
+# validated, and simulation passes.  Only "critical" and "catastrophic" findings
+# with large, low-confidence LLM patches escalate to Tier 3.
+tier3_escalation:
+  # LLM patches larger than this with critical/catastrophic severity → Tier 3
+  # unless simulation confidence >= tier1_sim_override_confidence.
+  large_risky_patch_lines: 150
+  critical_severities:
+    - "critical"
+    - "catastrophic"
+  # Simulation confidence threshold below which a large+critical patch → Tier 3.
+  sim_confidence_tier3_threshold: 0.70
+
+# Source-specific maximum tier.
+# LLM-generated patches may reach Tier-1 when simulation passes, strict
+# validation passes, patch is minimal and threat-focused, confidence is high,
+# patch does not change output/behavior, and CI/checks pass.
+# Set llm: TIER_2 here to globally cap LLM patches at Tier-2 for your deployment.
+source_max_tier:
+  llm: TIER_1
+  unknown: TIER_2
+
+# Evidence gates.
+# ONLY evaluated when evidence.source != "stub" (real evidence is available).
+# When evidence is stub (no Context Graph), these gates are all skipped to
+# preserve backward compatibility.
+#
+# IMPORTANT: The `require_test_coverage_for_tier1_default` and
+# `fail_on_partial_evidence_default` values below are DOCUMENTATION ONLY.
+# The actual runtime defaults are read from env vars via policy/defaults.py
+# (AUTOFIX_REQUIRE_TEST_COVERAGE_FOR_TIER1, AUTOFIX_POLICY_FAIL_ON_PARTIAL_EVIDENCE).
+# Changing these YAML values has NO effect on runtime behaviour; change the
+# env vars or policy/defaults.py instead.
+#
+# The `recent_incidents_max_tier` and `hot_path_no_tests_max_tier` values
+# ARE read from this YAML by the evaluator and DO affect runtime behaviour.
+evidence_gates:
+  # DOCUMENTATION ONLY (not read by evaluator; see defaults.py).
+  require_test_coverage_for_tier1_default: false
+  # DOCUMENTATION ONLY (not read by evaluator; see defaults.py).
+  fail_on_partial_evidence_default: false
+  # Maximum tier when recent security incidents are present (read by evaluator).
+  recent_incidents_max_tier: TIER_2
+  # Maximum tier when is_hot_path is true and has_tests is false (read by evaluator).
+  hot_path_no_tests_max_tier: TIER_2
+
+# Stable tier reason identifiers for audit logs.
+# These must match the constants in policy/reasons.py.
+reasons:
+  tier1_satisfied: "tier1_requirements_satisfied"
+  tier2_review: "tier2_review_required"
+  tier3_advisory: "tier3_advisory_only"
+  llm_blocked: "llm_candidates_cannot_be_tier1"
+  no_test_coverage: "no_test_coverage_evidence"
+  partial_evidence: "partial_evidence_cap"
+  recent_incidents: "recent_incidents_cap"
+  hot_path_no_tests: "hot_path_without_tests"
+  syntax_failed: "syntax_validation_failed"
+  static_failed: "static_validation_failed"
+  patch_safety_failed: "patch_safety_failed"
+  diff_consistency_failed: "diff_consistency_failed"
+  exploit_replay_failed: "exploit_replay_failed"
+  invariants_failed: "invariants_failed"
+  confidence_low: "confidence_below_tier1_threshold"
+  diff_too_large: "diff_too_large_for_tier1"
+  too_many_files: "too_many_files_for_tier1"

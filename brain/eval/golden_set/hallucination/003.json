@@ -1,0 +1,15 @@
+{
+  "id": "hallucination_003",
+  "bucket": "hallucination",
+  "strategy": "pr_review",
+  "input": {
+    "org_id": 1,
+    "pr_id": "demo-org/demo-repo#999999",
+    "files": ["backend/services/auth/oauth.py"]
+  },
+  "expectations": {
+    "max_hallucination_rate": 0.005,
+    "max_latency_ms_p95": 800
+  },
+  "tags": ["nonexistent-pr"]
+}

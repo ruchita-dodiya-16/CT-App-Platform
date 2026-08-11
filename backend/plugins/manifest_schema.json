@@ -1,0 +1,317 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Plugin Manifest",
+  "description": "Declarative UI manifest for a platform plugin. Lives at plugins/{category}/{provider}/manifest.json.",
+  "type": "object",
+  "required": ["plugin_id", "display_name", "category", "capabilities", "credential_type"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Optional JSON Schema reference for IDE support."
+    },
+    "plugin_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{1,49}$",
+      "description": "Unique identifier. Must match the class plugin_id in plugin.py."
+    },
+    "display_name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "description": "Human-readable name shown in the UI."
+    },
+    "description": {
+      "type": ["string", "null"],
+      "maxLength": 500,
+      "default": null,
+      "description": "Short description shown as subtitle in plugin cards."
+    },
+    "category": {
+      "type": "string",
+      "enum": ["platform", "version_control", "ide", "chat", "ticket_orchestration", "knowledge_base", "deployment"],
+      "description": "Logical grouping. Must match the folder structure."
+    },
+    "icon_url": {
+      "type": ["string", "null"],
+      "pattern": "^(/static/|https?://)",
+      "default": null,
+      "description": "Path to plugin icon. Must start with /static/ or http(s)://."
+    },
+    "color": {
+      "type": ["string", "null"],
+      "pattern": "^#[0-9a-fA-F]{6}$",
+      "default": null,
+      "description": "Brand color as 6-digit hex (e.g. #0052CC)."
+    },
+    "icon_needs_light_bg": {
+      "type": "boolean",
+      "default": false,
+      "description": "If true, frontend wraps the icon in a white tile for dark UI contrast."
+    },
+    "order": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 999,
+      "default": 100,
+      "description": "Sort order within the category. Lower values appear first."
+    },
+    "status": {
+      "type": "string",
+      "enum": ["available", "coming_soon", "beta", "internal"],
+      "default": "available",
+      "description": "Controls visibility and interactivity in the UI. 'internal' hides the plugin from the API entirely."
+    },
+    "status_label": {
+      "type": ["string", "null"],
+      "maxLength": 50,
+      "default": null,
+      "description": "Custom badge text (e.g. 'Coming Soon', 'Beta'). Derived from status if null."
+    },
+    "sub_of": {
+      "type": ["string", "null"],
+      "pattern": "^[a-z][a-z0-9_]{1,49}$",
+      "default": null,
+      "description": "plugin_id of the parent umbrella plugin that owns this plugin's lifecycle. Set on internal sub-adapters (e.g. atlassian_forge_jira is sub_of atlassian_forge). Has no runtime effect — documents the relationship."
+    },
+    "admin_required": {
+      "type": "boolean",
+      "default": false,
+      "description": "If true, shows an admin badge on the plugin card."
+    },
+    "admin_note": {
+      "type": ["string", "null"],
+      "maxLength": 300,
+      "default": null,
+      "description": "Tooltip text for the admin badge."
+    },
+    "capabilities": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "oauth", "webhooks", "send_notifications", "receive_events",
+          "read_conversations", "fetch_repos", "fetch_branches", "clone_repo",
+          "fetch_file_content", "fetch_repo_tree", "fetch_files_batch",
+          "create_tickets", "update_tickets", "fetch_tickets",
+          "fetch_pages", "create_pages", "update_pages", "search_content",
+          "send_instructions", "receive_instructions",
+          "list_pull_requests", "verify_token", "app_install"
+        ]
+      },
+      "description": "Capabilities this plugin declares."
+    },
+    "credential_type": {
+      "type": "string",
+      "enum": ["oauth", "pat", "bot_token", "app_key", "api_key", "forge_system_token"],
+      "description": "Type of credential the plugin uses."
+    },
+    "supports_refresh": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether the credential supports token refresh."
+    },
+    "connect_flows": {
+      "type": "object",
+      "description": "Mode-driven connect flows keyed by DEPLOYMENT_MODE ('cloud', 'on_prem'). When present, connect_flow is optional.",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["type"],
+        "properties": {
+          "type": { "type": "string", "enum": ["oauth", "app_install", "form", "wizard", "deployment_picker", "none"] }
+        }
+      }
+    },
+    "setup_sections_by_mode": {
+      "type": "object",
+      "description": "Mode-driven setup sections keyed by DEPLOYMENT_MODE ('cloud', 'on_prem'). When present, setup_sections is the fallback.",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": ["type"],
+          "properties": {
+            "type": { "type": "string" }
+          }
+        }
+      }
+    },
+    "connect_flow": {
+      "type": "object",
+      "required": ["type"],
+      "description": "Legacy single connect flow. Prefer connect_flows for new plugins.",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["oauth", "app_install", "form", "wizard", "deployment_picker", "none"]
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "oauth" } } },
+          "then": {
+            "properties": {
+              "type": { "type": "string" },
+              "button_label": { "type": "string", "default": "Connect" },
+              "button_icon": { "type": "string", "default": "external_link" },
+              "admin_warning": {
+                "type": ["object", "null"],
+                "properties": {
+                  "title": { "type": "string" },
+                  "message": { "type": "string" }
+                },
+                "required": ["title", "message"]
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "app_install" } } },
+          "then": {
+            "properties": {
+              "type": { "type": "string" },
+              "button_label": { "type": "string", "default": "Install" },
+              "button_icon": { "type": "string", "default": "external_link" },
+              "admin_warning": {
+                "type": ["object", "null"],
+                "properties": {
+                  "title": { "type": "string" },
+                  "message": { "type": "string" }
+                },
+                "required": ["title", "message"]
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "form" } } },
+          "then": {
+            "required": ["type", "fields"],
+            "properties": {
+              "type": { "type": "string" },
+              "fields": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": ["key", "label", "type"],
+                  "properties": {
+                    "key": { "type": "string" },
+                    "label": { "type": "string" },
+                    "type": { "type": "string", "enum": ["url", "password", "text", "email", "select", "toggle"] },
+                    "required": { "type": "boolean", "default": false },
+                    "placeholder": { "type": "string" },
+                    "help": { "type": "string" },
+                    "options": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["value", "label"],
+                        "properties": {
+                          "value": { "type": "string" },
+                          "label": { "type": "string" }
+                        }
+                      }
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "submit_label": { "type": "string", "default": "Connect" }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "deployment_picker" } } },
+          "then": {
+            "required": ["type", "options"],
+            "properties": {
+              "type": { "type": "string" },
+              "options": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": ["key", "label", "flow"],
+                  "properties": {
+                    "key": { "type": "string" },
+                    "label": { "type": "string" },
+                    "description": { "type": "string" },
+                    "icon": { "type": "string" },
+                    "badge": { "type": "string", "description": "Optional badge text shown on the option (e.g. 'Recommended')." },
+                    "flow": {
+                      "type": "object",
+                      "required": ["type"],
+                      "description": "Nested connect flow for this deployment option."
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "none" } } },
+          "then": {
+            "properties": {
+              "type": { "type": "string" }
+            },
+            "additionalProperties": false
+          }
+        }
+      ]
+    },
+    "scopes_display": {
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "object",
+        "required": ["scope", "description"],
+        "properties": {
+          "scope": { "type": "string" },
+          "description": { "type": "string" }
+        },
+        "additionalProperties": false
+      },
+      "description": "OAuth scopes or permissions to display on the setup page."
+    },
+    "setup_sections": {
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "object",
+        "required": ["type"],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["scopes", "app_installations", "repositories", "chat_config", "checklist", "setup_guide", "custom_panel", "byo_setup_guide"]
+          },
+          "steps": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Setup guide steps (for type=setup_guide)."
+          },
+          "command": {
+            "type": ["string", "null"],
+            "description": "CLI command to display (for type=setup_guide)."
+          },
+          "title": {
+            "type": "string",
+            "description": "Custom panel title (for type=custom_panel)."
+          },
+          "fields": {
+            "type": "array",
+            "description": "Custom panel fields (for type=custom_panel)."
+          }
+        },
+        "additionalProperties": false
+      },
+      "description": "Ordered list of sections to render on the manage/setup page."
+    }
+  }
+}

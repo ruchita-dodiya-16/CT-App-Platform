@@ -1,0 +1,72 @@
+#!/bin/sh
+# .githooks/pre-commit — delegates to the pre-commit framework
+#
+# ── Polyglot bootstrap (sh + Python) ────────────────────────────────────────
+# In sh  : tries python3, python, py in order and exec-replaces the shell.
+# In Python: the ''''...''' block is a triple-quoted string literal (no-op).
+''''exec python3 "$0" "$@"
+exec python  "$0" "$@"
+exec py      "$0" "$@"
+printf '%s\n' "ERROR: Python 3 not found. Install from https://python.org/downloads" >&2
+exit 1
+'''
+# ─────────────────────────────────────────────────────────────────────────────
+# Why this exists:
+#   git config core.hooksPath .githooks  makes Git ignore .git/hooks/ entirely.
+#   The pre-commit framework installs its runner into .git/hooks/pre-commit, so
+#   once hooksPath is redirected that runner is bypassed.  This file restores it
+#   by calling pre-commit hook-impl with the correct arguments.
+#
+#   NOTE: you do NOT need to run "pre-commit install" — this hook calls the
+#   framework directly.  Just run scripts/install-hooks.sh (or .bat on Windows).
+#
+# Works on macOS, Linux, and Windows (Git Bash / Git for Windows).
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+
+def main() -> int:
+    repo_root = Path(
+        subprocess.run(
+            ["git", "rev-parse", "--show-toplevel"],
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()
+    )
+
+    # pre-commit's hook-impl needs --hook-dir to resolve adjacent hook scripts
+    # and git-dir relative paths.  Point it at the real .git/hooks/ directory.
+    hook_dir = repo_root / ".git" / "hooks"
+
+    # Resolve the Python that has pre-commit installed.
+    # Priority:  INSTALL_PYTHON env var (set by pre-commit's own generated hooks)
+    #            → current interpreter (covers venv / pyenv / system python)
+    python = os.environ.get("INSTALL_PYTHON") or sys.executable
+
+    result = subprocess.run(
+        [
+            python, "-mpre_commit",
+            "hook-impl",
+            "--config=.pre-commit-config.yaml",
+            "--hook-type=pre-commit",
+            "--hook-dir", str(hook_dir),
+            "--",
+            *sys.argv[1:],
+        ],
+        cwd=str(repo_root),
+    )
+
+    if result.returncode == 127:
+        print(
+            "[pre-commit] ERROR: pre-commit not found.\n"
+            "  Install it: pip install pre-commit",
+            file=sys.stderr,
+        )
+
+    return result.returncode
+
+
+if __name__ == "__main__":
+    sys.exit(main())

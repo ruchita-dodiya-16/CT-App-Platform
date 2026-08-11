@@ -1,0 +1,76 @@
+---
+# ClosingDesk Inc. — Demo Org Narrative
+# ======================================
+# A Series-B fintech company automating mortgage loan closing workflows.
+# Engineers use Cursor + CognitivTrust to ship features faster while
+# the compliance team watches governance policies for PII / secret leakage.
+#
+# Mid-quarter snapshot: Q2 sprint 6 of 8.
+# Three active initiatives across five microservices.
+
+company:
+  name: ClosingDesk Inc.
+  domain: closingdesk.io
+  industry: "Fintech — Mortgage Loan Closing"
+  size: "55 employees, 12-person engineering org"
+  description: >
+    ClosingDesk digitises the US mortgage loan closing process: from title
+    search through document signing, escrow settlement and county recording.
+    Their platform integrates with 40+ title agencies and all major lenders.
+    They hold SOC 2 Type II certification (renewal audit in 6 weeks).
+
+github_org: closingdesk
+
+initiatives:
+  - key: LOAN-1842
+    title: "Automated Document Verification Pipeline"
+    description: >
+      AI-powered verification of closing documents (deed, settlement statement,
+      title commitment) using OCR + rule engine. Replaces 90 % of manual review.
+    status: in_progress
+    repos:
+      - loan-orchestration-svc
+      - document-vault-svc
+      - compliance-engine
+    sprint_goal: "Ship MVP to staging; pass compliance sign-off"
+    health: mixed  # Sarah/Marcus healthy; Tom critical violation
+
+  - key: LOAN-2103
+    title: "Borrower Portal v2 Redesign"
+    description: >
+      React 18 rewrite of the borrower-facing web portal.
+      New timeline view, e-signature flow, real-time status updates.
+    status: in_progress
+    repos:
+      - borrower-portal-api
+    sprint_goal: "Complete e-signature integration"
+    health: attention  # Alex struggling, low acceptance rate
+
+  - key: COMP-447
+    title: "SOC2 Type II Audit Remediation"
+    description: >
+      14 open findings from external auditors. Covers secret rotation,
+      audit log completeness, and HMDA data masking.
+    status: in_progress
+    repos:
+      - compliance-engine
+      - document-vault-svc
+    sprint_goal: "Close 10 of 14 findings before audit window"
+    health: healthy  # Priya leading, good progress
+
+  - key: LOAN-2251
+    title: "Closing Cost Calculation Engine Refactor"
+    description: >
+      Extract fee-calculation logic from loan-orchestration-svc into a
+      dedicated service. Reduces coupling, enables A/B testing on fee structures.
+    status: in_progress
+    repos:
+      - loan-orchestration-svc
+    sprint_goal: "Extract core calculator, maintain API contract"
+    health: attention  # Derek overusing expensive models
+
+demo_seed_metadata:
+  narrative_version: "1.0"
+  quarter: "Q2-2026"
+  sprint: 6
+  days_of_data: 30

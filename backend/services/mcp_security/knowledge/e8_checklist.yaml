@@ -1,0 +1,52 @@
+version: 1
+entries:
+  - { check_id: "AUTH-01", domain: "Authentication", category: "Identity Management", description: "Default Credentials", risk_level: "Critical", control_ids: ["secret_externalization", "authn_dependency"], stride_ai_letters: ["S", "E"] }
+  - { check_id: "AUTH-02", domain: "Authentication", category: "Identity Management", description: "Password Policy", risk_level: "High", control_ids: ["authn_dependency"], stride_ai_letters: ["S"] }
+  - { check_id: "AUTH-03", domain: "Authentication", category: "Session Management", description: "Session Timeout", risk_level: "High", control_ids: ["authn_dependency"], stride_ai_letters: ["S"] }
+  - { check_id: "AUTH-04", domain: "Authentication", category: "Session Management", description: "Session Fixation", risk_level: "High", control_ids: ["authn_dependency"], stride_ai_letters: ["S", "T"] }
+  - { check_id: "AUTH-05", domain: "Authentication", category: "Session Management", description: "Secure Cookies", risk_level: "High", control_ids: ["csrf_protection_when_cookie_auth"], stride_ai_letters: ["I", "T"] }
+  - { check_id: "AUTH-06", domain: "Authentication", category: "MFA", description: "MFA Enforcement", risk_level: "Critical", control_ids: ["authn_dependency"], stride_ai_letters: ["S", "E"] }
+  - { check_id: "AUTHZ-01", domain: "Authorization", category: "Access Control", description: "IDOR", risk_level: "Critical", control_ids: ["per_object_authz", "ownership_filter"], stride_ai_letters: ["E", "I"] }
+  - { check_id: "AUTHZ-02", domain: "Authorization", category: "Access Control", description: "RBAC/ABAC", risk_level: "High", control_ids: ["per_object_authz"], stride_ai_letters: ["E"] }
+  - { check_id: "AUTHZ-03", domain: "Authorization", category: "Access Control", description: "Privilege Escalation", risk_level: "Critical", control_ids: ["per_object_authz", "server_side_calculation"], stride_ai_letters: ["E"] }
+  - { check_id: "AUTHZ-04", domain: "Authorization", category: "Access Control", description: "Missing Authorization", risk_level: "Critical", control_ids: ["authn_dependency", "per_object_authz"], stride_ai_letters: ["E"] }
+  - { check_id: "INP-01", domain: "Input Validation", category: "Data Validation", description: "Server-side Validation", risk_level: "Critical", control_ids: ["input_bounds", "server_side_calculation"], stride_ai_letters: ["T", "I"] }
+  - { check_id: "INP-02", domain: "Input Validation", category: "Injection", description: "SQL Injection", risk_level: "Critical", control_ids: ["input_bounds"], stride_ai_letters: ["T", "I"] }
+  - { check_id: "INP-03", domain: "Input Validation", category: "Injection", description: "Command Injection", risk_level: "Critical", control_ids: ["input_bounds"], stride_ai_letters: ["T", "E"] }
+  - { check_id: "INP-04", domain: "Input Validation", category: "Injection", description: "NoSQL Injection", risk_level: "High", control_ids: ["input_bounds"], stride_ai_letters: ["T", "I"] }
+  - { check_id: "INP-05", domain: "Input Validation", category: "Output Encoding", description: "XSS", risk_level: "High", control_ids: ["input_bounds"], stride_ai_letters: ["T"] }
+  - { check_id: "INP-06", domain: "Input Validation", category: "File Handling", description: "File Upload", risk_level: "High", control_ids: ["input_bounds"], stride_ai_letters: ["T", "E"] }
+  - { check_id: "LOGIC-01", domain: "Business Logic", category: "Workflow", description: "Workflow Bypass", risk_level: "Critical", control_ids: ["state_transition_check", "state_precondition"], stride_ai_letters: ["E", "T"] }
+  - { check_id: "LOGIC-02", domain: "Business Logic", category: "Workflow", description: "Sequence Enforcement", risk_level: "High", control_ids: ["state_transition_check"], stride_ai_letters: ["T"] }
+  - { check_id: "LOGIC-03", domain: "Business Logic", category: "Integrity", description: "Client-side Trust", risk_level: "Critical", control_ids: ["server_side_calculation"], stride_ai_letters: ["T"] }
+  - { check_id: "LOGIC-04", domain: "Business Logic", category: "Abuse", description: "Rate Limiting", risk_level: "High", control_ids: ["rate_limit"], stride_ai_letters: ["D"] }
+  - { check_id: "LOGIC-05", domain: "Business Logic", category: "Abuse", description: "Replay Attacks", risk_level: "High", control_ids: ["idempotency_key"], stride_ai_letters: ["T"] }
+  - { check_id: "LOGIC-06", domain: "Business Logic", category: "Financial", description: "Pricing Manipulation", risk_level: "Critical", control_ids: ["server_side_calculation"], stride_ai_letters: ["T"] }
+  - { check_id: "MS-01", domain: "Microservices", category: "Service Security", description: "Service Authentication", risk_level: "Critical", control_ids: ["inter_service_authn"], stride_ai_letters: ["S"] }
+  - { check_id: "MS-02", domain: "Microservices", category: "Trust Model", description: "Zero Trust", risk_level: "High", control_ids: ["identity_propagation", "inter_service_authn"], stride_ai_letters: ["S", "T"] }
+  - { check_id: "MS-03", domain: "Microservices", category: "Data Exposure", description: "Data Leakage", risk_level: "High", control_ids: ["pii_field_encryption"], stride_ai_letters: ["I"] }
+  - { check_id: "MS-04", domain: "Microservices", category: "API Gateway", description: "Gateway Enforcement", risk_level: "High", control_ids: ["authn_dependency", "rate_limit"], stride_ai_letters: ["S", "D"] }
+  - { check_id: "API-01", domain: "API Security", category: "API Design", description: "Authentication Missing", risk_level: "Critical", control_ids: ["authn_dependency"], stride_ai_letters: ["S", "E"] }
+  - { check_id: "API-02", domain: "API Security", category: "API Design", description: "Schema Validation", risk_level: "High", control_ids: ["input_bounds"], stride_ai_letters: ["T"] }
+  - { check_id: "API-03", domain: "API Security", category: "API Design", description: "Excessive Data Exposure", risk_level: "High", control_ids: ["pii_field_encryption"], stride_ai_letters: ["I"] }
+  - { check_id: "API-04", domain: "API Security", category: "API Abuse", description: "Rate Limiting", risk_level: "High", control_ids: ["rate_limit"], stride_ai_letters: ["D"] }
+  - { check_id: "DATA-01", domain: "Data Security", category: "Encryption", description: "Data at Rest", risk_level: "Critical", control_ids: ["pii_field_encryption"], stride_ai_letters: ["I"] }
+  - { check_id: "DATA-02", domain: "Data Security", category: "Encryption", description: "Data in Transit", risk_level: "Critical", control_ids: ["cors_strict"], stride_ai_letters: ["I", "T"] }
+  - { check_id: "DATA-03", domain: "Data Security", category: "Sensitive Data", description: "Sensitive Logging", risk_level: "High", control_ids: ["pii_field_encryption"], stride_ai_letters: ["I"] }
+  - { check_id: "DATA-04", domain: "Data Security", category: "Key Management", description: "Key Storage", risk_level: "Critical", control_ids: ["secret_externalization"], stride_ai_letters: ["I"] }
+  - { check_id: "ERR-01", domain: "Error Handling", category: "Error Management", description: "Error Disclosure", risk_level: "Medium", control_ids: ["pii_field_encryption"], stride_ai_letters: ["I"] }
+  - { check_id: "ERR-02", domain: "Error Handling", category: "Error Management", description: "Debug Info", risk_level: "Medium", control_ids: ["pii_field_encryption"], stride_ai_letters: ["I"] }
+  - { check_id: "CONF-01", domain: "Configuration", category: "Secure Config", description: "Hardcoded Secrets", risk_level: "Critical", control_ids: ["secret_externalization"], stride_ai_letters: ["I"] }
+  - { check_id: "CONF-02", domain: "Configuration", category: "Secure Config", description: "Insecure Defaults", risk_level: "High", control_ids: ["cors_strict", "csrf_protection_when_cookie_auth"], stride_ai_letters: ["E", "T"] }
+  - { check_id: "DEP-01", domain: "Dependencies", category: "Supply Chain", description: "Vulnerable Libraries", risk_level: "High", control_ids: ["secret_externalization"], stride_ai_letters: ["T"] }
+  - { check_id: "DEP-02", domain: "Dependencies", category: "Supply Chain", description: "Typosquatting Risks", risk_level: "Medium", control_ids: ["secret_externalization"], stride_ai_letters: ["T"] }
+  - { check_id: "LOG-01", domain: "Logging & Monitoring", category: "Logging", description: "Audit Logs", risk_level: "Medium", control_ids: ["audit_log_emit"], stride_ai_letters: ["R"] }
+  - { check_id: "LOG-02", domain: "Logging & Monitoring", category: "Monitoring", description: "Alerting", risk_level: "Medium", control_ids: ["audit_log_emit"], stride_ai_letters: ["R"] }
+  - { check_id: "CRYPTO-01", domain: "Cryptography", category: "Crypto Usage", description: "Weak Algorithms", risk_level: "Critical", control_ids: ["pii_field_encryption"], stride_ai_letters: ["I"] }
+  - { check_id: "CRYPTO-02", domain: "Cryptography", category: "Crypto Usage", description: "Randomness", risk_level: "High", control_ids: ["pii_field_encryption"], stride_ai_letters: ["I"] }
+  - { check_id: "CLOUD-01", domain: "Cloud Security", category: "Cloud Config", description: "Public Exposure", risk_level: "Critical", control_ids: ["ssrf_egress_allowlist", "cors_strict"], stride_ai_letters: ["I"] }
+  - { check_id: "CLOUD-02", domain: "Cloud Security", category: "IAM", description: "Overprivileged IAM", risk_level: "High", control_ids: ["per_object_authz"], stride_ai_letters: ["E"] }
+  - { check_id: "CICD-01", domain: "CI/CD", category: "DevSecOps", description: "Secrets in Pipeline", risk_level: "Critical", control_ids: ["secret_externalization"], stride_ai_letters: ["I"] }
+  - { check_id: "CICD-02", domain: "CI/CD", category: "DevSecOps", description: "Security Scans", risk_level: "High", control_ids: ["secret_externalization"], stride_ai_letters: ["T"] }
+  - { check_id: "CLIENT-01", domain: "Client Security", category: "Frontend", description: "Sensitive Data Exposure", risk_level: "High", control_ids: ["pii_field_encryption"], stride_ai_letters: ["I"] }
+  - { check_id: "CLIENT-02", domain: "Client Security", category: "Storage", description: "Local Storage Risks", risk_level: "Medium", control_ids: ["pii_field_encryption"], stride_ai_letters: ["I"] }

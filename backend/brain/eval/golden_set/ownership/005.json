@@ -1,0 +1,15 @@
+{
+  "id": "ownership_005",
+  "bucket": "ownership",
+  "strategy": "slack_qa",
+  "input": {
+    "org_id": 1,
+    "query": "Who owns the embeddings table in postgres-brain?"
+  },
+  "expectations": {
+    "must_cite_atom_ids": ["data_store:postgres_brain.embeddings", "team:platform"],
+    "min_precision_at_10": 0.9,
+    "max_latency_ms_p95": 3000
+  },
+  "tags": ["ownership", "datastore"]
+}

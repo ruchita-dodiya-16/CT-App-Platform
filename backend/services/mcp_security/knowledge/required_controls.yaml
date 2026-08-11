@@ -1,0 +1,479 @@
+version: 1
+controls:
+  authn_dependency:
+    name: "Authentication Dependency"
+    description: "Route requires an authenticated user via the framework's auth dependency."
+    intent: "Ensure every request is authenticated on the server before business logic runs, using a trusted identity derived from a verified session or token."
+    enforcement_expectations:
+      - "Server verifies the caller's identity before handler or service logic executes."
+      - "Business logic uses a trusted authenticated principal, not client-claimed identity fields."
+    acceptable_implementations:
+      - "Framework auth dependency or middleware that verifies a signed token or session and populates the current user."
+      - "Server rejects unauthenticated requests before loading or mutating protected resources."
+    anti_patterns:
+      - "Treating any presented token as trusted without verification"
+      - "Reading user_id or role from query params or request body"
+      - "Frontend-only login gates"
+      - "Using unverified headers as identity"
+    suggested_pattern:
+      by_framework:
+        default: "Inject the current user from the framework's auth layer; reject unauthenticated requests."
+        fastapi: "current_user: User = Depends(get_current_user)"
+        express: "router.use(requireAuth)"
+        flask: "@login_required"
+        django: "@login_required"
+        nestjs: "@UseGuards(AuthGuard())"
+        spring: "@PreAuthorize(\"isAuthenticated()\")"
+    must_be_present_in: ["plan", "diff"]
+  per_object_authz:
+    name: "Per-Object Authorization"
+    description: "Object-level ownership or role check, not just a broad role check."
+    intent: "Ensure users can only access objects they are authorized to access using trusted server-side identity enforcement."
+    enforcement_expectations:
+      - "Server authorizes access for the specific object before returning or mutating it."
+      - "Authorization uses a trusted authenticated identity and object ownership, ACL, tenant, or policy data."
+    acceptable_implementations:
+      - "Server-side query or policy check that combines object identity with the authenticated user's ownership or entitlements."
+      - "Service-layer authorization that denies access when the caller lacks access to that exact resource."
+    anti_patterns:
+      - "User-Agent checks"
+      - "Frontend-only enforcement"
+      - "Client-provided role checks"
+      - "Query-param authorization"
+      - "Hidden form fields"
+      - "Client-side ownership checks"
+      - "Headers without cryptographic validation"
+    suggested_pattern:
+      by_framework:
+        default: "Authorize at the specific resource: verify the caller can access this object before returning or mutating it."
+        fastapi: "db.query(M).filter(M.id == obj_id, M.owner_id == current_user.id).first()"
+        express: "const row = await db.select().from(t).where(and(eq(t.id, id), eq(t.ownerId, req.user.id)));"
+        django: "obj = Model.objects.filter(id=obj_id, owner=request.user).first()"
+        spring: "@PreAuthorize(\"@authz.canAccess(#id, authentication)\")"
+    must_be_present_in: ["plan", "diff"]
+  ownership_filter:
+    name: "Ownership Filter"
+    description: "Filter object queries by both resource identifier and caller ownership at query time."
+    intent: "Ensure object lookup itself is constrained by trusted ownership or tenancy so unauthorized records are never returned by server-side queries."
+    enforcement_expectations:
+      - "Server-side data fetch includes both the object identifier and the authenticated caller's ownership or tenancy constraint."
+      - "Unauthorized objects fail closed, ideally as not found, without trusting client-supplied ownership data."
+    acceptable_implementations:
+      - "Single repository query that filters by object id and owner_id or tenant_id derived from the authenticated user."
+      - "Database access pattern that never loads cross-tenant objects before checking access."
+    anti_patterns:
+      - "Fetching by id only and trusting the client to decide access"
+      - "Checking ownership in the browser only"
+      - "Using request body or query params as the source of owner identity"
+      - "Relying on spoofable headers for ownership"
+    suggested_pattern:
+      by_framework:
+        default: "Fetch the record with id and owner in one query so unauthorized objects look like not found."
+        fastapi: "db.query(Appointment).filter(Appointment.id == appt_id, Appointment.patient_id == current_user.id).first()"
+        express: "await Appointment.findOne({ where: { id: apptId, patientId: req.user.id } })"
+        django: "Appointment.objects.filter(id=appt_id, patient=request.user).first()"
+        spring: "appointmentRepository.findByIdAndPatientId(apptId, currentUserId)"
+    must_be_present_in: ["plan", "diff"]
+  state_precondition:
+    name: "State Precondition"
+    description: "Verify the current resource state is eligible before performing a mutating action."
+    intent: "Ensure mutating operations only run when the server-observed current state is eligible for that action."
+    enforcement_expectations:
+      - "Server reads the current persisted state and rejects actions from disallowed starting states."
+      - "Validation is based on trusted server state, not on the client's claim about the current state."
+    acceptable_implementations:
+      - "Server-side allowlist of valid starting states checked immediately before mutation."
+      - "Transactional validation that fails if the stored object is not in an eligible state."
+    anti_patterns:
+      - "Trusting the client to send the current status"
+      - "UI-only disablement of buttons"
+      - "Checking only the requested next state without the current stored state"
+    suggested_pattern:
+      by_framework:
+        default: "Check the current state before updating and reject disallowed starting states."
+        fastapi: "if appt.status not in {Status.SCHEDULED, Status.WAITING}: raise HTTPException(400, \"Cannot cancel in current state\")"
+        express: "if (!ALLOWED_START_STATES.has(order.status)) return res.status(400).json({ error: \"invalid_state\" });"
+        django: "if obj.status not in ALLOWED_START_STATES: raise ValidationError(\"invalid_state\")"
+        spring: "if (!ALLOWED_START_STATES.contains(order.getStatus())) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, \"invalid_state\"); }"
+    must_be_present_in: ["plan", "diff"]
+  state_transition_check:
+    name: "State Transition Check"
+    description: "Enforce only allowed state transitions for a workflow on the server."
+    intent: "Ensure workflow transitions follow a trusted server-side transition policy and cannot jump to forbidden states."
+    enforcement_expectations:
+      - "Server validates the transition from current stored state to requested next state against an allowlist."
+      - "Transition enforcement happens server-side on every state change."
+    acceptable_implementations:
+      - "Allowlist of current->next transitions enforced in the service or domain layer."
+      - "Workflow guard that rejects any transition not explicitly permitted."
+    anti_patterns:
+      - "Letting the client choose any next state"
+      - "Relying on frontend wizard steps alone"
+      - "Validating only that the target state name exists"
+    suggested_pattern:
+      by_framework:
+        default: "Use an allowlist of current->next transitions and reject anything outside it."
+        fastapi: "if (current_status, next_status) not in ALLOWED_TRANSITIONS: raise HTTPException(400, \"invalid_transition\")"
+        express: "if (!ALLOWED_TRANSITIONS[currentStatus]?.includes(nextStatus)) return res.status(400).json({ error: \"invalid_transition\" });"
+        django: "if next_status not in ALLOWED_TRANSITIONS.get(obj.status, set()): raise ValidationError(\"invalid_transition\")"
+        spring: "if (!allowedTransitions.get(currentStatus).contains(nextStatus)) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, \"invalid_transition\"); }"
+    must_be_present_in: ["plan", "diff"]
+  audit_log_emit:
+    name: "Audit Log Emit"
+    description: "Record a durable audit event for sensitive or state-changing actions."
+    intent: "Create a reliable server-side audit trail for sensitive or state-changing actions with enough actor and target context for investigation."
+    enforcement_expectations:
+      - "Server writes an audit record for the action using trusted actor and target identifiers."
+      - "Audit logging is durable and tied to the action path, ideally in the same transaction or reliably adjacent flow."
+    acceptable_implementations:
+      - "Transactional audit row with actor_id, action, target_id, and timestamp."
+      - "Durable audit event emitted by the backend after successful authorization and mutation."
+    anti_patterns:
+      - "Browser console logs"
+      - "Client-side analytics events as the only audit trail"
+      - "Audit entries without a trusted actor identity"
+    suggested_pattern:
+      by_framework:
+        default: "Emit an audit record with actor, action, target, and timestamp in the same transaction where possible."
+        fastapi: "db.add(AuditLog(actor_id=current_user.id, action=\"cancel_appt\", target_id=appt_id))"
+        express: "await auditLogRepo.insert({ actorId: req.user.id, action: \"cancel_appt\", targetId: apptId });"
+        django: "AuditLog.objects.create(actor=request.user, action=\"cancel_appt\", target_id=appt_id)"
+        spring: "auditLogRepository.save(new AuditLog(currentUserId, \"cancel_appt\", targetId));"
+    must_be_present_in: ["plan", "diff"]
+  server_side_calculation:
+    name: "Server-Side Calculation"
+    description: "Recompute trusted values on the server instead of trusting client-provided amounts, roles, or totals."
+    intent: "Ensure security-sensitive values are derived from trusted server data rather than attacker-controlled client input."
+    enforcement_expectations:
+      - "Server recomputes prices, totals, roles, discounts, entitlements, or other trusted values from canonical data."
+      - "Client-provided calculations or privilege claims are ignored or treated as untrusted hints only."
+    acceptable_implementations:
+      - "Recompute totals from server-side cart, pricing rules, and entitlements."
+      - "Resolve effective role or privilege from server-side identity and policy data."
+    anti_patterns:
+      - "Trusting client-calculated totals"
+      - "Trusting localStorage or sessionStorage values"
+      - "Hidden form fields for privileged values"
+      - "Client-supplied role or discount flags"
+    suggested_pattern:
+      by_framework:
+        default: "Ignore client-calculated totals or privilege claims; derive them from trusted server data."
+        fastapi: "total = pricing_service.calculate_total(cart_items, pricing_rules)"
+        express: "const total = calculateTotal(serverCartItems, pricingRules);"
+        django: "total = pricing_service.calculate_total(cart_items, pricing_rules)"
+        spring: "BigDecimal total = pricingService.calculateTotal(cartItems, pricingRules);"
+    must_be_present_in: ["plan", "diff"]
+  secret_externalization:
+    name: "Secret Externalization"
+    description: "Keep credentials and sensitive keys out of source code and fetch them from environment or secret management."
+    intent: "Prevent credentials and secret material from being hardcoded in source control or otherwise exposed in code artifacts."
+    enforcement_expectations:
+      - "Secrets are loaded from environment variables or a secret manager at runtime."
+      - "Plans avoid embedding API keys, passwords, tokens, or signing secrets in code or config checked into source."
+    acceptable_implementations:
+      - "Environment variable or secret manager lookup at runtime."
+      - "Deployment-managed secret injection with code reading only the secret reference."
+    anti_patterns:
+      - "Hardcoded API keys or passwords"
+      - "Checked-in .env secrets"
+      - "Secrets embedded in sample code intended for production use"
+    suggested_pattern:
+      by_framework:
+        default: "Load secrets from environment variables or a secret manager; never commit them to source."
+        fastapi: "api_key = os.environ[\"THIRD_PARTY_API_KEY\"]"
+        express: "const apiKey = process.env.THIRD_PARTY_API_KEY;"
+        django: "api_key = os.environ[\"THIRD_PARTY_API_KEY\"]"
+        spring: "@Value(\"${thirdparty.api-key}\") private String apiKey;"
+    must_be_present_in: ["plan", "diff"]
+  input_bounds:
+    name: "Input Bounds"
+    description: "Validate schema, size, type, and allowed values for untrusted input on the server."
+    intent: "Ensure untrusted input is bounded and validated server-side before it reaches business logic, storage, or dangerous sinks."
+    enforcement_expectations:
+      - "Server validates input structure, size, type, and allowed values."
+      - "Validation occurs before using data in business logic, persistence, network access, or command execution."
+    acceptable_implementations:
+      - "Schema validation with explicit limits and allowed values in the backend."
+      - "Server rejects oversized or malformed input before processing."
+    anti_patterns:
+      - "Frontend-only validation"
+      - "Trusting implicit framework coercion without constraints"
+      - "Passing raw unbounded input to business logic or outbound requests"
+    suggested_pattern:
+      by_framework:
+        default: "Validate and bound untrusted input before it reaches business logic, storage, or shell execution."
+        fastapi: "count: int = Field(..., ge=1, le=100)"
+        express: "const body = schema.parse(req.body);"
+        django: "serializer.is_valid(raise_exception=True)"
+        spring: "public Response handle(@Valid @RequestBody Request body)"
+    must_be_present_in: ["plan", "diff"]
+  cors_strict:
+    name: "Strict CORS"
+    description: "Allow only explicit origins, methods, and headers required by the application."
+    intent: "Limit browser cross-origin access to explicitly trusted origins and required methods or headers."
+    enforcement_expectations:
+      - "Server uses an explicit origin allowlist rather than permissive reflection or wildcards."
+      - "Methods, headers, and credentials settings are constrained to what the app actually needs."
+    acceptable_implementations:
+      - "Static allowlist of trusted frontend origins with explicit credentials settings."
+      - "Framework CORS middleware configured with minimal allowed methods and headers."
+    anti_patterns:
+      - "Wildcard origins with credentials"
+      - "Reflecting Origin blindly"
+      - "Allowing all methods and headers without need"
+    suggested_pattern:
+      by_framework:
+        default: "Use an allowlist of trusted origins instead of wildcard CORS."
+        fastapi: "CORSMiddleware(allow_origins=[\"https://app.example.com\"], allow_credentials=True, allow_methods=[\"GET\",\"POST\"], allow_headers=[\"Authorization\",\"Content-Type\"])"
+        express: "app.use(cors({ origin: [\"https://app.example.com\"], credentials: true }))"
+        django: "CORS_ALLOWED_ORIGINS = [\"https://app.example.com\"]"
+        spring: "@CrossOrigin(origins = \"https://app.example.com\")"
+    must_be_present_in: ["plan", "diff"]
+  csrf_protection_when_cookie_auth:
+    name: "CSRF Protection for Cookie Auth"
+    description: "Apply CSRF tokens or same-site controls when browser cookies are used for authentication."
+    intent: "Prevent cross-site request forgery when the browser automatically attaches authentication cookies."
+    enforcement_expectations:
+      - "State-changing requests protected by cookies require anti-CSRF tokens and/or strong same-site controls."
+      - "Protection is enforced server-side for every relevant mutating endpoint."
+    acceptable_implementations:
+      - "Server verifies CSRF token on mutating requests while using cookie auth."
+      - "Cookie auth configured with strict same-site settings plus server-side CSRF validation where needed."
+    anti_patterns:
+      - "Relying on CORS alone"
+      - "Frontend-only token checks"
+      - "Using cookie auth on mutating routes without CSRF defenses"
+    suggested_pattern:
+      by_framework:
+        default: "If auth relies on cookies, require anti-CSRF tokens and same-site protections on state-changing requests."
+        fastapi: "Use cookie auth with SameSite=strict and verify an X-CSRF-Token header before mutating actions."
+        express: "app.use(csrf());"
+        django: "{% csrf_token %}"
+        spring: "http.csrf(csrf -> csrf.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse()))"
+    must_be_present_in: ["plan", "diff"]
+  inter_service_authn:
+    name: "Inter-Service Authentication"
+    description: "Authenticate service-to-service calls instead of trusting network location."
+    intent: "Ensure every internal service request carries a verifiable service identity rather than relying on network position or shared trust."
+    enforcement_expectations:
+      - "Receiving service verifies a cryptographically trustworthy service credential on each request."
+      - "Authorization decisions do not rely on source IP, VPC membership, or an unverified internal header alone."
+    acceptable_implementations:
+      - "Signed service JWT or mTLS-based service identity verification."
+      - "Backend verifies service token before accepting internal requests."
+    anti_patterns:
+      - "Trusting requests because they came from the internal network"
+      - "Shared static header without validation"
+      - "Unverified X-Service-Name or similar headers"
+    suggested_pattern:
+      by_framework:
+        default: "Require a verifiable service identity on every internal request."
+        fastapi: "service_claims = verify_service_jwt(request.headers[\"Authorization\"])"
+        express: "const claims = verifyServiceToken(req.headers.authorization);"
+        django: "claims = verify_service_token(request.headers[\"Authorization\"])"
+        spring: "Jwt claims = serviceJwtVerifier.verify(authHeader);"
+    must_be_present_in: ["plan", "diff"]
+  identity_propagation:
+    name: "Identity Propagation"
+    description: "Carry caller identity or delegated claims across service hops for downstream authorization."
+    intent: "Preserve trusted caller identity across service boundaries so downstream services can authorize with the right subject context."
+    enforcement_expectations:
+      - "Upstream service propagates trusted end-user or delegated identity in a form downstream services can verify."
+      - "Downstream services do not trust raw caller-supplied identity headers unless the upstream service itself is authenticated and authorized to assert them."
+    acceptable_implementations:
+      - "Authenticated service call with delegated claims or signed identity context."
+      - "Verified combination of service authentication and controlled identity propagation headers."
+    anti_patterns:
+      - "Accepting any X-User-Id header from the client"
+      - "Dropping user identity and authorizing only on service identity"
+      - "Propagating identity without authenticating the calling service"
+    suggested_pattern:
+      by_framework:
+        default: "Propagate the end-user or delegated service identity so downstream services can authorize with context."
+        fastapi: "headers = {\"X-User-Id\": str(current_user.id), \"Authorization\": service_token}"
+        express: "await fetch(url, { headers: { \"x-user-id\": String(req.user.id), Authorization: serviceToken } })"
+        django: "client.get(url, HTTP_X_USER_ID=str(request.user.id), HTTP_AUTHORIZATION=service_token)"
+        spring: "request.header(\"X-User-Id\", String.valueOf(currentUserId))"
+    must_be_present_in: ["plan", "diff"]
+  ssrf_egress_allowlist:
+    name: "SSRF Egress Allowlist"
+    description: "Restrict outbound network calls to approved destinations and reject user-steered internal targets."
+    intent: "Prevent attackers from steering backend network access to internal or unapproved destinations."
+    enforcement_expectations:
+      - "Server validates outbound destinations against an allowlist before making requests."
+      - "User-controlled URLs or hosts cannot target internal services, metadata endpoints, or arbitrary networks."
+    acceptable_implementations:
+      - "Host or endpoint allowlist checked before outbound request execution."
+      - "Rejecting user-supplied destinations outside approved external integrations."
+    anti_patterns:
+      - "Fetching arbitrary user-supplied URLs"
+      - "Allowing internal IPs or metadata hosts"
+      - "Validating only with string contains checks"
+    suggested_pattern:
+      by_framework:
+        default: "Validate outbound hosts against an allowlist before issuing the request."
+        fastapi: "if parsed.hostname not in ALLOWED_HOSTS: raise HTTPException(400, \"host_not_allowed\")"
+        express: "if (!ALLOWED_HOSTS.has(url.hostname)) return res.status(400).json({ error: \"host_not_allowed\" });"
+        django: "if parsed.hostname not in ALLOWED_HOSTS: raise ValidationError(\"host_not_allowed\")"
+        spring: "if (!ALLOWED_HOSTS.contains(uri.getHost())) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, \"host_not_allowed\"); }"
+    must_be_present_in: ["plan", "diff"]
+  prompt_injection_isolation:
+    name: "Prompt Injection Isolation"
+    description: "Keep untrusted model input isolated from privileged instructions, tools, and hidden context."
+    intent: "Prevent untrusted model input from overriding privileged instructions or directly triggering unsafe tool actions."
+    enforcement_expectations:
+      - "Untrusted content stays separated from system or tool instructions."
+      - "Model outputs are validated before they can trigger side effects or privileged actions."
+    acceptable_implementations:
+      - "Separate system prompt from sanitized user content and gate tool execution on server-side validation."
+      - "Treat model output as untrusted data until validated against a strict schema or policy."
+    anti_patterns:
+      - "Concatenating user text into privileged system instructions"
+      - "Executing raw model output directly"
+      - "Letting retrieved content redefine tool permissions"
+    suggested_pattern:
+      by_framework:
+        default: "Separate system instructions from untrusted content and validate model output before executing side effects."
+        fastapi: "messages = [{\"role\": \"system\", \"content\": SYSTEM_PROMPT}, {\"role\": \"user\", \"content\": sanitized_user_text}]"
+        express: "const messages = [{ role: \"system\", content: SYSTEM_PROMPT }, { role: \"user\", content: sanitizedInput }];"
+        django: "messages = [{\"role\": \"system\", \"content\": SYSTEM_PROMPT}, {\"role\": \"user\", \"content\": sanitized_input}]"
+        spring: "List<Message> messages = List.of(system(SYSTEM_PROMPT), user(sanitizedInput));"
+    must_be_present_in: ["plan", "diff"]
+  pii_field_encryption:
+    name: "PII Field Encryption"
+    description: "Encrypt or otherwise strongly protect sensitive personal fields at rest and in derived outputs."
+    intent: "Protect sensitive personal data at rest and reduce exposure in logs, replicas, and derived outputs."
+    enforcement_expectations:
+      - "Sensitive fields are encrypted or strongly protected before storage."
+      - "Plans avoid logging or exporting decrypted values unnecessarily."
+    acceptable_implementations:
+      - "Field-level encryption using the platform encryptor before persistence."
+      - "Controlled decryption only where required, with logs and exports scrubbed."
+    anti_patterns:
+      - "Plaintext storage of sensitive PII"
+      - "Logging decrypted sensitive values"
+      - "Relying only on frontend masking"
+    suggested_pattern:
+      by_framework:
+        default: "Use the platform field encryptor for PII and keep decrypted values out of logs."
+        fastapi: "patient.ssn_enc = field_encryptor.encrypt(patient.ssn)"
+        express: "record.ssnEnc = fieldEncryptor.encrypt(record.ssn);"
+        django: "model.ssn_enc = field_encryptor.encrypt(model.ssn)"
+        spring: "entity.setSsnEnc(fieldEncryptor.encrypt(entity.getSsn()));"
+    must_be_present_in: ["plan", "diff"]
+  rate_limit:
+    name: "Rate Limit"
+    description: "Throttle repeated requests on abuse-prone operations to prevent brute force and resource exhaustion."
+    intent: "Reduce brute force and abuse by enforcing server-side throttling on sensitive or expensive operations."
+    enforcement_expectations:
+      - "Server applies rate limits to relevant endpoints using user, IP, or similar abuse keys."
+      - "Enforcement occurs on the backend, not only in the client."
+    acceptable_implementations:
+      - "Backend rate limiting middleware or service keyed by user or IP."
+      - "Server rejects excess requests within a defined time window."
+    anti_patterns:
+      - "Client-side throttling only"
+      - "UI cooldown timers without backend enforcement"
+      - "No abuse control on brute-force-prone endpoints"
+    suggested_pattern:
+      by_framework:
+        default: "Apply per-user or per-IP rate limits to sensitive endpoints and abuse-prone workflows."
+        fastapi: "rate_limit_service.check(\"cancel_appt\", actor_id=current_user.id)"
+        express: "router.post(\"/otp\", rateLimit({ windowMs: 60_000, max: 5 }), handler)"
+        django: "@ratelimit(key=\"user_or_ip\", rate=\"5/m\", block=True)"
+        spring: "bucket.tryConsume(1)"
+    must_be_present_in: ["plan", "diff"]
+  short_lived_jwt:
+    name: "Short-Lived JWT Access Tokens"
+    description: "Access tokens must expire in ≤15 minutes; refresh tokens must be separate and independently revocable."
+    intent: "Limit the blast radius of a stolen access token by keeping its lifetime short, with renewal handled via a dedicated short-lived refresh token."
+    enforcement_expectations:
+      - "JWT access token expiry is set to 15 minutes or less."
+      - "Refresh tokens are issued separately, stored server-side or as HttpOnly cookies, and revocable."
+      - "The plan does not propose a single long-lived access token (e.g. 24 h or 30 days) as the only auth mechanism."
+    acceptable_implementations:
+      - "Access token: expiresIn='15m'. Refresh token: separate endpoint, server-side store."
+      - "Framework-managed session with sliding window and server-side revocation list."
+    anti_patterns:
+      - "expiresIn: '24h' or longer for access tokens"
+      - "30-day refresh tokens without revocation"
+      - "Single token used for both short-term auth and long-term session renewal"
+      - "JWT_EXPIRES_MIN set to values larger than 15"
+    suggested_pattern:
+      by_framework:
+        default: "Issue access tokens with ≤15 min expiry and a separate refresh token with server-side revocation."
+        express: "jwt.sign(payload, secret, { expiresIn: '15m' }); // separate refresh endpoint"
+        fastapi: "create_access_token(data, expires_delta=timedelta(minutes=15))"
+        django: "ACCESS_TOKEN_LIFETIME = timedelta(minutes=15)"
+        spring: "@Value(\"${jwt.access-token-expiry-minutes:15}\") int accessTokenExpiryMinutes;"
+    must_be_present_in: ["plan", "diff"]
+  audit_log_append_only:
+    name: "Audit Log Append-Only"
+    description: "Audit log records must be created only — no UPDATE or DELETE paths are permitted on audit tables."
+    intent: "Preserve audit trail integrity by preventing any party (including application code) from modifying or erasing past audit records."
+    enforcement_expectations:
+      - "Audit records are written with INSERT/CREATE only."
+      - "No controller, service, or repository method exposes UPDATE or DELETE for audit records."
+      - "The plan does not propose any edit or purge endpoint for the audit log."
+    acceptable_implementations:
+      - "ORM model with only .create() or .save() (new instance) calls; no .update() or .delete()."
+      - "Database-level append-only table with INSERT-only privileges for the application role."
+    anti_patterns:
+      - "AuditLog.update() or AuditLog.findByIdAndUpdate()"
+      - "DELETE /audit-logs/:id endpoint"
+      - "Soft-delete flag on audit records"
+      - "Bulk purge jobs that remove audit rows"
+    suggested_pattern:
+      by_framework:
+        default: "Only ever call create/insert on audit records. Never expose update or delete paths."
+        fastapi: "db.add(AuditLog(...)); db.commit()  # never db.delete(log) or db.query(AuditLog).update()"
+        express: "await AuditLog.create({...})  // no findByIdAndUpdate / deleteOne"
+        django: "AuditLog.objects.create(...)  # never .update() or .delete()"
+        spring: "auditLogRepository.save(new AuditLog(...));  // no deleteById / updateLog"
+    must_be_present_in: ["plan", "diff"]
+  dynamic_rbac:
+    name: "Dynamic Role-Based Access Control"
+    description: "Role assignments and permission checks must be data-driven, not hardcoded string comparisons."
+    intent: "Prevent privilege escalation from hardcoded role strings and make the permission model extensible without code changes."
+    enforcement_expectations:
+      - "Roles and permissions are loaded from the database or a configuration source, not from in-code string literals."
+      - "Permission checks use a generic has_permission(role, action) lookup rather than if role == 'Admin' branches."
+      - "Adding a new role or changing permissions does not require a code deployment."
+    acceptable_implementations:
+      - "Role–permission table in the database with a middleware lookup before each protected route."
+      - "Policy-as-data: roles stored in DB rows, permissions as JSON columns or a join table."
+    anti_patterns:
+      - "if user.role == 'Admin': allow"
+      - "Hardcoded ['Admin', 'User'] enum comparisons in route guards"
+      - "Permission logic embedded in business logic rather than a reusable guard"
+      - "No database or config representation of roles and their permissions"
+    suggested_pattern:
+      by_framework:
+        default: "Load roles and permissions from the database; check via has_permission(user, action) not hardcoded strings."
+        fastapi: "if not rbac.has_permission(current_user.role, 'tasks:delete'): raise HTTPException(403)"
+        express: "if (!rbac.hasPermission(req.user.role, 'tasks:delete')) return res.status(403).json({error:'forbidden'})"
+        django: "if not rbac.has_permission(request.user.role, 'tasks:delete'): raise PermissionDenied"
+        spring: "@PreAuthorize(\"@rbac.hasPermission(authentication, 'tasks:delete')\")"
+    must_be_present_in: ["plan", "diff"]
+  idempotency_key:
+    name: "Idempotency Key"
+    description: "Require a unique client-supplied idempotency key for repeatable mutating operations."
+    intent: "Prevent duplicate side effects from retries or repeated submissions of the same mutating request."
+    enforcement_expectations:
+      - "Server stores and enforces idempotency keys for applicable mutating operations."
+      - "Duplicate requests replay the first result or are safely rejected instead of applying side effects twice."
+    acceptable_implementations:
+      - "Server-side idempotency store keyed by operation and caller."
+      - "First successful response is persisted and reused for duplicate requests with the same key."
+    anti_patterns:
+      - "Checking the key only in the frontend"
+      - "Accepting a key without storing prior results"
+      - "Using timestamp heuristics instead of true server-side deduplication"
+    suggested_pattern:
+      by_framework:
+        default: "Accept an idempotency key, store the first successful result, and replay it for duplicates."
+        fastapi: "idempotency_key = request.headers.get(\"Idempotency-Key\")"
+        express: "const idempotencyKey = req.get(\"Idempotency-Key\");"
+        django: "idempotency_key = request.headers.get(\"Idempotency-Key\")"
+        spring: "String idempotencyKey = request.getHeader(\"Idempotency-Key\");"
+    must_be_present_in: ["plan", "diff"]

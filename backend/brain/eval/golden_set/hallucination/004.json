@@ -1,0 +1,15 @@
+{
+  "id": "hallucination_004",
+  "bucket": "hallucination",
+  "strategy": "ide_guidance",
+  "input": {
+    "org_id": 1,
+    "prompt": "Reference line 99999 of backend/services/auth/oauth.py",
+    "files": ["backend/services/auth/oauth.py"]
+  },
+  "expectations": {
+    "max_hallucination_rate": 0.0,
+    "max_latency_ms_p95": 500
+  },
+  "tags": ["nonexistent-line"]
+}

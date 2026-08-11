@@ -1,0 +1,72 @@
+{
+  "plugin_id": "slack",
+  "display_name": "Slack",
+  "description": "Team notifications and security alerts via Slack",
+  "category": "chat",
+  "icon_url": "/static/plugin-icons/slack.svg",
+  "color": "#4A154B",
+  "order": 10,
+  "status": "available",
+  "capabilities": ["oauth", "webhooks", "send_notifications", "receive_events", "read_conversations"],
+  "credential_type": "bot_token",
+  "supports_refresh": true,
+  "connect_flow": {
+    "type": "oauth",
+    "button_label": "Add to Slack",
+    "button_icon": "external_link"
+  },
+  "connect_flows": {
+    "cloud": {
+      "type": "oauth",
+      "button_label": "Add to Slack"
+    },
+    "on_prem": {
+      "type": "wizard",
+      "wizard_id": "app_manifest",
+      "steps": [
+        {
+          "id": "manifest",
+          "title": "Copy our Slack app manifest",
+          "asset_key": "manifest"
+        },
+        {
+          "id": "credentials",
+          "title": "Paste your app credentials",
+          "fields": [
+            { "key": "client_id", "label": "Client ID", "type": "text", "required": true },
+            { "key": "client_secret", "label": "Client Secret", "type": "password", "secret": true, "required": true },
+            { "key": "signing_secret", "label": "Signing Secret", "type": "password", "secret": true, "required": true }
+          ],
+          "test_connection": true
+        },
+        {
+          "id": "install",
+          "title": "Install to your workspace",
+          "action": "oauth"
+        }
+      ]
+    }
+  },
+  "scopes_display": [
+    { "scope": "chat:write", "description": "Send messages to channels" },
+    { "scope": "chat:write.public", "description": "Post to channels without joining" },
+    { "scope": "channels:read", "description": "List public channels" },
+    { "scope": "groups:read", "description": "List private channels the bot is in" },
+    { "scope": "im:read", "description": "Read direct message metadata" }
+  ],
+  "setup_sections": [
+    { "type": "scopes" },
+    { "type": "chat_config" }
+  ],
+  "setup_sections_by_mode": {
+    "cloud": [
+      { "type": "scopes" },
+      { "type": "chat_config" }
+    ],
+    "on_prem": [
+      { "type": "byo_setup_guide" },
+      { "type": "scopes" },
+      { "type": "chat_config" }
+    ]
+  }
+}

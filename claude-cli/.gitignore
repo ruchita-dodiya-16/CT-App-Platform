@@ -1,0 +1,10 @@
+# Files mirrored from ../extension at `npm pack` / `npm publish` time by
+# scripts/prepack.js.  Not checked in to avoid drift — edit the originals
+# inside ../extension instead.
+bin/
+src/
+sidecar/
+
+# npm publish artefacts
+*.tgz
+node_modules/

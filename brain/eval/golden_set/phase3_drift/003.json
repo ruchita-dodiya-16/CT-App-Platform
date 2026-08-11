@@ -1,0 +1,18 @@
+{
+  "id": "phase3_drift_003",
+  "bucket": "phase3_drift",
+  "strategy": "phase3_drift",
+  "input": {
+    "org_id": 1,
+    "project_id": "proj_billing_v2",
+    "baseline_change_id": "chg_7c10",
+    "current_change_id": "chg_9b01"
+  },
+  "expectations": {
+    "must_cite_atom_ids": ["threat:pci_data_leak", "threat:privilege_escalation"],
+    "drift_tags_present": ["baseline", "current"],
+    "min_precision_at_10": 0.8,
+    "max_latency_ms_p95": 1600
+  },
+  "tags": ["drift", "multi-threat-delta"]
+}

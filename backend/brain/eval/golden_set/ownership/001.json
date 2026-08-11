@@ -1,0 +1,15 @@
+{
+  "id": "ownership_001",
+  "bucket": "ownership",
+  "strategy": "slack_qa",
+  "input": {
+    "org_id": 1,
+    "query": "Who owns backend/services/billing/charge.py?"
+  },
+  "expectations": {
+    "must_cite_atom_ids": ["person:alice", "team:billing"],
+    "min_precision_at_10": 1.0,
+    "max_latency_ms_p95": 3000
+  },
+  "tags": ["ownership", "single-path"]
+}

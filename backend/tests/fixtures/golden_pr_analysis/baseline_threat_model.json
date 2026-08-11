@@ -1,0 +1,55 @@
+{
+  "metadata": {
+    "schema_version": "1.0",
+    "project_id": 99,
+    "analysis_date": "2026-05-01T00:00:00Z",
+    "total_findings": 3
+  },
+  "findings": [
+    {
+      "id": "T001",
+      "title": "Unauthenticated payment endpoint",
+      "threat_description": "The payments API lacks authentication allowing any caller to initiate payments.",
+      "categories": ["authentication", "authorization"],
+      "archetype": "AuthorizationInvariant",
+      "severity": "critical",
+      "confidence": "high",
+      "locations": ["src/api/payments.py"],
+      "evidence": ["No auth middleware applied to POST /api/payments"],
+      "attack": "Attacker calls POST /api/payments without credentials",
+      "exploit": "Submit arbitrary payment requests without authentication",
+      "impact": "Financial fraud, unauthorized transactions",
+      "fix": "Add authentication middleware to all payment endpoints"
+    },
+    {
+      "id": "T002",
+      "title": "Timing attack in signature verification",
+      "threat_description": "String comparison in verify_request_signature is vulnerable to timing attacks.",
+      "categories": ["cryptography"],
+      "archetype": "IntegrityBoundary",
+      "severity": "high",
+      "confidence": "high",
+      "locations": ["src/auth/middleware.py"],
+      "evidence": ["Direct string comparison used instead of constant-time compare"],
+      "attack": "Measure response time to infer correct signature bytes",
+      "exploit": "Forge valid HMAC signatures by timing the verification",
+      "impact": "Authentication bypass, request forgery",
+      "fix": "Use hmac.compare_digest() for constant-time comparison"
+    },
+    {
+      "id": "T003",
+      "title": "Missing input validation on payment amounts",
+      "threat_description": "Payment amount is not validated, allowing negative or zero amounts.",
+      "categories": ["input-validation"],
+      "archetype": "UntrustedInputFlow",
+      "severity": "medium",
+      "confidence": "medium",
+      "locations": ["src/api/payments.py"],
+      "evidence": ["amount is not validated before processing"],
+      "attack": "Submit negative payment amount to receive refund",
+      "exploit": "POST /api/payments with amount=-9999",
+      "impact": "Financial loss via negative payment abuse",
+      "fix": "Validate amount > 0 before processing payment"
+    }
+  ]
+}

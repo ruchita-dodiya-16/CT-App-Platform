@@ -1,0 +1,17 @@
+config_id: snyk
+org_id: 1
+label: Snyk webhook → ThreatAtom
+transport: webhook
+mode: dry_run
+atom_type: threat
+event_kind: snyk_vuln
+records_path: "$.issue"
+field_map:
+  id: "$.id"
+  payload.title: "$.title"
+  payload.severity: "$.severity"
+  payload.cve_id: "$.identifiers.CVE[0]"
+  payload.cwe_id: "$.identifiers.CWE[0]"
+  payload.affected_repo: "$.project.name"
+  payload.affected_path: "$.path"
+  payload.summary: "$.description"

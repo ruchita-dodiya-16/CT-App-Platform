@@ -1,0 +1,141 @@
+#!/bin/sh
+# .githooks/pre-push — Backend test gate
+#
+# ── Polyglot bootstrap (sh + Python) ────────────────────────────────────────
+# In sh  : tries python3, python, py in order and exec-replaces the shell.
+# In Python: the ''''...''' block is a triple-quoted string literal (no-op).
+''''exec python3 "$0" "$@"
+exec python  "$0" "$@"
+exec py      "$0" "$@"
+printf '%s\n' "ERROR: Python 3 not found. Install from https://python.org/downloads" >&2
+exit 1
+'''
+# ─────────────────────────────────────────────────────────────────────────────
+# Works on macOS, Linux, and Windows (Git Bash / Git for Windows).
+#
+# Requirements:
+#   • Docker Desktop running
+#   • Python 3.8+ with backend deps, OR a venv at backend/.venv / backend/venv
+#
+# Skip a single push:   SKIP_BACKEND_TESTS=1 git push
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+
+def main() -> int:
+    print("[pre-push] Backend test gate  |  skip: SKIP_BACKEND_TESTS=1 git push")
+
+    if os.environ.get("SKIP_BACKEND_TESTS") == "1":
+        print("[pre-push] SKIP_BACKEND_TESTS=1 — bypassing.")
+        return 0
+
+    repo_root = _repo_root()
+    backend_dir = repo_root / "backend"
+
+    # Docker must be running (Testcontainers + Redis both need it)
+    if subprocess.run(["docker", "info"], capture_output=True).returncode != 0:
+        print("[pre-push] ERROR: Docker is not running — start Docker Desktop and retry.")
+        return 1
+
+    python = _find_python(backend_dir)
+    if python is None:
+        print("[pre-push] ERROR: No Python found.")
+        print("  cd backend && python -m venv .venv && pip install -r requirements.txt -r requirements-test.txt")
+        return 1
+
+    redis_container, redis_started = _start_redis()
+
+    try:
+        return _run_tests(python, backend_dir)
+    finally:
+        if redis_started:
+            subprocess.run(["docker", "stop", redis_container], capture_output=True)
+
+
+# ── Helpers ───────────────────────────────────────────────────────────────────
+
+def _repo_root() -> Path:
+    out = subprocess.run(
+        ["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=True
+    )
+    return Path(out.stdout.strip())
+
+
+def _find_python(backend_dir: Path) -> str | None:
+    """Return the path to a usable Python interpreter, venv-first."""
+    for candidate in [
+        backend_dir / ".venv" / "bin"     / "python",
+        backend_dir / ".venv" / "Scripts" / "python.exe",
+        backend_dir / "venv"  / "bin"     / "python",
+        backend_dir / "venv"  / "Scripts" / "python.exe",
+    ]:
+        if candidate.exists():
+            return str(candidate)
+
+    # Fall back to whatever 'python3' or 'python' is on PATH
+    for name in ("python3", "python"):
+        probe = subprocess.run(
+            ["where" if sys.platform == "win32" else "which", name],
+            capture_output=True, text=True,
+        )
+        if probe.returncode == 0:
+            path = probe.stdout.strip().splitlines()[0]
+            if path:
+                return path
+    return None
+
+
+def _start_redis() -> tuple[str, bool]:
+    """Start an ephemeral Redis container; reuse port 6379 if already bound."""
+    name = f"ct-prepush-redis-{os.getpid()}"
+    result = subprocess.run(
+        ["docker", "run", "-d", "--rm", "--name", name, "-p", "127.0.0.1:6379:6379", "redis:7-alpine"],
+        capture_output=True,
+    )
+    if result.returncode == 0:
+        print(f"[pre-push] Redis: started ephemeral container ({name})")
+        return name, True
+    print("[pre-push] Redis: port 6379 already bound — using existing service")
+    return name, False
+
+
+def _run_tests(python: str, backend_dir: Path) -> int:
+    print(f"\n[pre-push] Python: {_python_version(python)}")
+    print("[pre-push] Running pytest (Testcontainers auto-manages Postgres)...\n")
+
+    env = {
+        **os.environ,
+        "PYTEST_EPHEMERAL_POSTGRES": "1",   # testcontainers handles Postgres
+        "PYTEST_USE_EXTERNAL_DB": "0",
+        "REDIS_URL": "redis://localhost:6379/0",
+        "RATE_LIMIT_ENABLED": "false",       # avoid 429s from accumulated counters
+    }
+    result = subprocess.run(
+        [
+            python, "-m", "pytest", "tests/",
+            "-q", "--tb=short",
+            "--timeout=120",
+            "--cov=services", "--cov=api", "--cov=core",
+            "--cov=tasks", "--cov=database", "--cov=utils",
+            "--cov-config=.coveragerc",
+            "--cov-report=term-missing",
+            "--cov-fail-under=87",
+        ],
+        cwd=backend_dir,
+        env=env,
+    )
+    if result.returncode == 0:
+        print("\n[pre-push] All backend tests passed — push proceeding.\n")
+    return result.returncode
+
+
+def _python_version(python: str) -> str:
+    out = subprocess.run([python, "--version"], capture_output=True, text=True)
+    return out.stdout.strip() or out.stderr.strip()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

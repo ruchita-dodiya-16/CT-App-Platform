@@ -1,0 +1,191 @@
+---
+# Session: Alex Nguyen — LOAN-2103 — Post-PR churn (attention)
+# Tier: ATTENTION
+# Story: After PR #156 opens for the e-signature partial work, review feedback
+#        creates heavy post-PR churn.  Alex retries 3× to satisfy reviewer
+#        comments.  Shows rising post-PR token cost and modified outcome pattern.
+
+id: alex_loan2103_postpr
+conversation_id: "a1b2c3d4-0008-5678-9abc-def123456708"
+developer_id: alex_nguyen
+repo_id: borrower_portal_api
+tier: attention
+initiative_key: LOAN-2103
+feature_tag: LOAN-2103
+branch_name: "feat/LOAN-2103-esignature-integration"
+model_id: "claude-sonnet-4-5"
+ide_source: cursor
+composer_mode: agent
+started_at: "2026-05-22T10:05:00"   # Friday, ~5 days ago
+
+dominant_intent: code_review
+work_category: review
+work_summary: "Addressing 7 PR review comments on esignature.ts — high post-PR churn"
+effectiveness_score: 0.41
+context_compactions: 1
+subagent_count: 0
+end_reason: completed
+
+expected_dashboard_signals:
+  - "post_pr traces with high token cost on LOAN-2103"
+  - "Low effectiveness (0.41) for Alex on portal work"
+  - "PR Lifecycle widget: LOAN-2103 post_pr cost spike"
+
+traces:
+  - event_type: beforeSubmitPrompt
+    verdict: allow
+    offset_seconds: 0
+    prompt_intent: code_review
+    prompt_complexity: medium
+    intent_confidence: 0.81
+    input_tokens: null
+    output_tokens: null
+    pr_phase: post_pr
+    prompt_text: >
+      Reviewer asked: add proper error handling with typed error classes instead
+      of throwing generic Error.  Update esignature.ts with DocuSignError,
+      EnvelopeNotFoundError, SignerTimeoutError.
+
+  - event_type: afterAgentResponse
+    verdict: allow
+    offset_seconds: 18
+    model_id: "claude-sonnet-4-5"
+    input_tokens: 7240
+    output_tokens: 2840
+    hook_latency_ms: 9
+    stop_status: thinking
+    loop_count: 1
+    context_usage_pct: 34.2
+    pr_phase: post_pr
+
+  - event_type: PostToolUse
+    verdict: allow
+    offset_seconds: 42
+    model_id: "claude-sonnet-4-5"
+    input_tokens: 4120
+    output_tokens: 2340
+    tool_duration_ms: 341
+    tool_output_summary: "edit_file: src/routes/esignature.ts (error classes added)"
+    modified_files_count: 1
+    pr_phase: post_pr
+
+  - event_type: afterFileEdit
+    verdict: allow
+    offset_seconds: 55
+    model_id: "claude-sonnet-4-5"
+    input_tokens: 640
+    output_tokens: 112
+    modified_files_count: 1
+    pr_phase: post_pr
+
+  # Second review comment — missing tests
+  - event_type: beforeSubmitPrompt
+    verdict: allow
+    offset_seconds: 98
+    prompt_intent: test_writing
+    prompt_complexity: medium
+    input_tokens: null
+    output_tokens: null
+    pr_phase: post_pr
+    prompt_text: >
+      Reviewer: no unit tests for the error classes.  Add tests/esignature.test.ts
+      with at least one test per error type.
+
+  - event_type: afterAgentResponse
+    verdict: allow
+    offset_seconds: 118
+    model_id: "claude-sonnet-4-5"
+    input_tokens: 6840
+    output_tokens: 3120
+    hook_latency_ms: 10
+    stop_status: context_compaction
+    loop_count: 2
+    context_usage_pct: 51.8
+    pr_phase: post_pr
+
+  - event_type: PostToolUse
+    verdict: allow
+    offset_seconds: 141
+    model_id: "claude-sonnet-4-5"
+    input_tokens: 3840
+    output_tokens: 2680
+    tool_duration_ms: 422
+    tool_output_summary: "write_file: tests/esignature.test.ts (38 lines)"
+    modified_files_count: 1
+    pr_phase: post_pr
+
+  - event_type: beforeShellExecution
+    verdict: allow
+    offset_seconds: 162
+    tool_output_summary: "npx jest tests/esignature.test.ts"
+    pr_phase: post_pr
+
+  - event_type: afterShellExecution
+    verdict: allow
+    offset_seconds: 188
+    exit_code: 1
+    tool_duration_ms: 6840
+    tool_output_summary: "2 failed: import path errors"
+    pr_phase: post_pr
+
+  # Third round — fix import errors
+  - event_type: beforeSubmitPrompt
+    verdict: allow
+    offset_seconds: 215
+    prompt_intent: bug_fix
+    prompt_complexity: low
+    input_tokens: null
+    output_tokens: null
+    pr_phase: post_pr
+    prompt_text: >
+      Fix the import path errors in esignature.test.ts.
+
+  - event_type: afterAgentResponse
+    verdict: allow
+    offset_seconds: 228
+    model_id: "claude-sonnet-4-5"
+    input_tokens: 5120
+    output_tokens: 1240
+    hook_latency_ms: 8
+    stop_status: thinking
+    loop_count: 1
+    context_usage_pct: 44.1
+    pr_phase: post_pr
+
+  - event_type: PostToolUse
+    verdict: allow
+    offset_seconds: 244
+    model_id: "claude-sonnet-4-5"
+    input_tokens: 2140
+    output_tokens: 840
+    tool_duration_ms: 188
+    tool_output_summary: "edit_file: tests/esignature.test.ts (import paths fixed)"
+    modified_files_count: 1
+    pr_phase: post_pr
+
+  - event_type: beforeShellExecution
+    verdict: allow
+    offset_seconds: 258
+    tool_output_summary: "npx jest tests/esignature.test.ts"
+    pr_phase: post_pr
+
+  - event_type: afterShellExecution
+    verdict: allow
+    offset_seconds: 284
+    exit_code: 0
+    tool_duration_ms: 5210
+    tool_output_summary: "3 passed in 5.21s"
+    pr_phase: post_pr
+
+  - event_type: afterAgentResponse
+    verdict: allow
+    offset_seconds: 302
+    model_id: "claude-sonnet-4-5"
+    input_tokens: 1840
+    output_tokens: 480
+    generation_outcome: modified
+    stop_status: complete
+    loop_count: 3
+    context_usage_pct: 48.2
+    pr_phase: post_pr
+    prompt_intent: bug_fix

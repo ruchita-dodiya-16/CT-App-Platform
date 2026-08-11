@@ -1,0 +1,195 @@
+# --- Python ---
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# C extensions
+*.so
+cloud-sql-proxy.exe
+service-account.json
+# Distribution / packaging
+user_codebase/
+outputs/
+test_outputs/
+.Python
+build/
+develop-eggs/
+downloads/
+eggs/
+.eggs/
+lib/
+!brain/demo_ui/lib/
+!backend/brain/demo_ui/lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+pip-wheel-metadata/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+.node_modules/
+# PyInstaller
+*.spec
+
+# Installer logs
+pip-log.txt
+pip-delete-this-directory.txt
+
+# --- Unit test / coverage reports ---
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+.pytest_cache/
+pytest-report.html
+.run/
+
+.volumes/
+
+# --- Environments ---
+.env
+.env copy
+.env.brain
+.venv
+env/
+venv/
+ENV/
+env.bak
+venv.bak
+
+# --- Project-specific ---
+# Directory for generated outputs from agents
+outputs/
+
+# --- IDE / Editor ---
+# VSCode
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# PyCharm
+.idea/
+
+# Sublime Text
+*.sublime-project
+*.sublime-workspace
+
+# --- OS-generated files ---
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# --- Other ---
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# mypy
+.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# Ignore log files
+*.log
+
+# Ignore local secret files, but keep examples
+*.local
+!*.example
+
+# Local dev override – keep both local-only (don't push)
+docker-compose.override.yml
+docker-compose.override.example.yml
+# Mount override: live code without rebuild (do not push)
+docker-compose.mount.yml
+docker-compose.mount.example.yml
+
+# Celery Beat runtime schedule (created when celery-beat runs)
+**/celerybeat-schedule
+celerybeat-schedule
+
+**/node_modules/
+.cursorignore
+/taa_output
+PEACustomRuleFile.xlsx
+taa_output/
+/user_codebase
+**/caa_output/
+caa_tools.py
+file_system_tools.py
+archive/
+conversation_logs/
+test_outputs/
+project_workspace/
+.cursor/
+
+# --- Docker Volumes (bind mounts) ---
+# All runtime data under volumes/ is ignored; only .gitkeep sentinels are
+# tracked so that `git clone` recreates the directory structure automatically.
+# After cloning, Docker can write into these dirs without needing `mkdir`.
+# Nesting levels:
+#   volumes/.gitkeep                    (level 0 — root)
+#   volumes/brain/.gitkeep             (level 1)
+#   volumes/brain/redpanda/.gitkeep    (level 2)
+#   volumes/brain/neo4j/data/.gitkeep  (level 3)
+volumes/*
+!volumes/.gitkeep
+!volumes/*/.gitkeep
+!volumes/*/*/.gitkeep
+!volumes/*/*/*/.gitkeep
+celery_logs/
+
+# --- Docker Named Volumes ---
+# Named volumes are managed by Docker (stored in /var/lib/docker/volumes/)
+# and never appear in the repo, but adding these patterns defensively.
+pgdata/
+redisdata/
+rabbitmqdata/
+backenddata/
+celerybeatdata/
+
+# --- Docker ---
+deploy-history.log
+wireframes/*
+Context-Layer/*
+site/*
+frontend/dist/*
+frontend/node_modules/*
+frontend/coverage/*
+.env.dev
+.env.prod
+.env.local
+
+# --- MCP Gateway ---
+# Built by Dockerfile (npm run build) — never commit compiled output
+mcp-gateway/dist/
+mcp-gateway/node_modules/
+personal-md-files/
+docs/For-Developers/develop-v2/
+cognitivtrust-1.0.0/
+cognitivtrust-1.0.0.zip
+implementation_docs/
+*.vsix
+env_final
+.env.brain
+demo-graph-ui
+gcp_ssh_*
+
+# Local Claude Code config at repo root only (backend/.claude stays tracked)
+/.claude/

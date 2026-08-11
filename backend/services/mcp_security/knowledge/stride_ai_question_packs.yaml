@@ -1,0 +1,342 @@
+version: 1
+letters:
+  S:
+    questions:
+      - "Can an attacker pretend to be another user, service, or agent?"
+      - "Does this flow trust caller identity without verifying the session or token?"
+      - "If a service calls another service, is the caller authenticated end to end?"
+      - "Are access tokens short-lived (≤15 min) with a separate refresh mechanism?"
+    required_controls:
+      - authn_dependency
+      - inter_service_authn
+      - identity_propagation
+      - short_lived_jwt
+    keywords:
+      - login
+      - token
+      - jwt
+      - session
+      - auth
+      - authenticate
+      - impersonate
+      - bearer
+      - service account
+      - api key
+      - refresh token
+      - access token
+      - expiry
+      - expires
+  T:
+    questions:
+      - "Can user input change trusted state, workflow, or server-side calculations?"
+      - "Are identifiers, amounts, or status values validated and constrained on the backend?"
+      - "Could request tampering or replay bypass the intended business flow?"
+    required_controls:
+      - input_bounds
+      - server_side_calculation
+      - state_precondition
+      - state_transition_check
+      - idempotency_key
+    keywords:
+      - update
+      - edit
+      - modify
+      - patch
+      - amount
+      - price
+      - status
+      - state
+      - cancel
+      - approve
+      - transition
+      - replay
+  R:
+    questions:
+      - "Will this action be logged so the actor cannot deny it later?"
+      - "Do state-changing operations emit an audit trail with actor and target?"
+      - "If something goes wrong, can we reconstruct who did what?"
+      - "Are audit records append-only so they cannot be edited or deleted after the fact?"
+    required_controls:
+      - audit_log_emit
+      - audit_log_append_only
+    keywords:
+      - audit
+      - log
+      - logging
+      - trace
+      - traceability
+      - activity
+      - event
+      - history
+      - monitor
+      - audit log
+      - audit trail
+      - audit record
+  I:
+    questions:
+      - "Could this flow expose sensitive data, secrets, or cross-tenant information?"
+      - "Are responses, logs, and storage paths protecting PII and confidential fields?"
+      - "Does any object lookup risk leaking another user's record?"
+    required_controls:
+      - ownership_filter
+      - per_object_authz
+      - pii_field_encryption
+      - secret_externalization
+      - cors_strict
+    keywords:
+      - pii
+      - personal data
+      - secret
+      - token
+      - leak
+      - export
+      - download
+      - response
+      - encrypt
+      - disclosure
+      - profile
+  D:
+    questions:
+      - "Can this endpoint or workflow be abused to exhaust capacity or lock shared resources?"
+      - "Do expensive operations need throttling, queuing, or idempotency guards?"
+      - "Could an attacker spam retries or large payloads to degrade availability?"
+    required_controls:
+      - rate_limit
+      - idempotency_key
+      - input_bounds
+    keywords:
+      - rate limit
+      - throttle
+      - flood
+      - spam
+      - queue
+      - availability
+      - retry
+      - brute force
+      - dos
+      - overload
+  E:
+    questions:
+      - "Can a user act on objects, roles, or actions beyond their authority?"
+      - "Is there a server-side ownership or role check at the exact object being changed?"
+      - "Could the flow accidentally let a normal user reach an admin or privileged path?"
+      - "Are roles resolved from data (database/config) rather than hardcoded string comparisons?"
+    required_controls:
+      - authn_dependency
+      - per_object_authz
+      - ownership_filter
+      - state_precondition
+      - dynamic_rbac
+    keywords:
+      - admin
+      - privilege
+      - role
+      - permission
+      - authorize
+      - ownership
+      - idor
+      - other user's
+      - another user's
+      - object id
+      - resource id
+      - rbac
+      - role-based
+      - role based
+      - access control
+      - user role
+  PI:
+    questions:
+      - "Can untrusted input alter system prompts, tool instructions, or retrieval behavior?"
+      - "Is model input isolated from privileged instructions and secret-bearing context?"
+      - "Are tool outputs constrained before they drive actions?"
+    required_controls:
+      - prompt_injection_isolation
+      - input_bounds
+    keywords:
+      - prompt injection
+      - ignore previous
+      - system prompt
+      - tool call
+      - jailbreak
+      - agent instruction
+      - untrusted prompt
+      - override instructions
+  MP:
+    questions:
+      - "Can untrusted documents, examples, or fine-tuning data corrupt model behavior?"
+      - "Is training or retrieval data coming from sources that need validation or quarantine?"
+      - "Could poisoned content persist and influence later responses?"
+    required_controls:
+      - input_bounds
+      - prompt_injection_isolation
+    keywords:
+      - fine tune
+      - finetune
+      - training data
+      - dataset
+      - retrieval corpus
+      - poisoned
+      - poisoning
+      - embedding
+      - vector store
+  CC:
+    questions:
+      - "Could user or tenant context bleed across sessions, tools, or cached memory?"
+      - "Is the agent mixing instructions or data from the wrong request?"
+      - "Are boundaries between users, orgs, and prompts enforced explicitly?"
+    required_controls:
+      - prompt_injection_isolation
+      - per_object_authz
+      - pii_field_encryption
+    keywords:
+      - context confusion
+      - tenant
+      - session mix
+      - cache bleed
+      - memory leak
+      - wrong user
+      - cross tenant
+      - mixed context
+  HV:
+    questions:
+      - "Could the AI produce fake findings, risky fixes, or unsupported claims that drive action?"
+      - "Is the system treating unvalidated model output as authoritative?"
+      - "Are model findings reviewed before they change code or security posture?"
+    required_controls:
+      - prompt_injection_isolation
+      - audit_log_emit
+    keywords:
+      - hallucinated vuln
+      - false positive
+      - fake finding
+      - unsupported claim
+      - model output
+      - unvalidated ai
+      - wrong issue
+concerns:
+  crud:
+    questions:
+      - "Does this task create, read, update, or delete user-owned records?"
+      - "If an object ID is present, is ownership enforced at query time?"
+      - "Do mutating operations guard allowed state transitions?"
+    required_controls:
+      - authn_dependency
+      - ownership_filter
+      - per_object_authz
+      - state_precondition
+    keywords:
+      - create
+      - read
+      - update
+      - delete
+      - list
+      - get
+      - route
+      - endpoint
+      - record
+      - object
+      - resource
+  auth:
+    questions:
+      - "Is the route or action gated by authenticated identity?"
+      - "Are role checks and object checks both present where needed?"
+      - "Could a missing middleware or dependency expose the action?"
+      - "Are access tokens short-lived and refresh tokens managed server-side?"
+      - "Are roles data-driven rather than hardcoded string comparisons?"
+    required_controls:
+      - authn_dependency
+      - per_object_authz
+      - secret_externalization
+      - short_lived_jwt
+      - dynamic_rbac
+    keywords:
+      - auth
+      - authentication
+      - authorization
+      - login
+      - logout
+      - bearer
+      - jwt
+      - session
+      - role
+      - permission
+      - rbac
+      - refresh
+      - access token
+  file_io:
+    questions:
+      - "Can untrusted file names, paths, or uploads influence server behavior?"
+      - "Are file types, sizes, and destinations constrained on the backend?"
+      - "Could uploaded content expose secrets or execute downstream?"
+    required_controls:
+      - input_bounds
+      - secret_externalization
+    keywords:
+      - file
+      - upload
+      - download
+      - path
+      - filename
+      - attachment
+      - storage
+      - write file
+      - read file
+  external_call:
+    questions:
+      - "Does the code call an external URL, webhook, or third-party API?"
+      - "Is the destination constrained to an allowlist and are secrets externalized?"
+      - "Could user input steer the outbound request target?"
+    required_controls:
+      - ssrf_egress_allowlist
+      - secret_externalization
+      - inter_service_authn
+    keywords:
+      - external api
+      - webhook
+      - callback
+      - fetch
+      - request
+      - http
+      - https
+      - url
+      - outbound
+      - third party
+  llm_agent:
+    questions:
+      - "Does the change touch prompts, tools, agent memory, or model outputs?"
+      - "Are untrusted instructions isolated from privileged system behavior?"
+      - "Is model output validated before it changes control flow?"
+    required_controls:
+      - prompt_injection_isolation
+      - audit_log_emit
+    keywords:
+      - llm
+      - model
+      - prompt
+      - agent
+      - tool use
+      - retrieval
+      - rag
+      - completion
+      - inference
+      - structured output
+  microservices:
+    questions:
+      - "Does this flow cross a service boundary or trust another internal caller?"
+      - "Is service identity preserved and rechecked on the downstream side?"
+      - "Could an internal-only assumption hide missing auth or SSRF risk?"
+    required_controls:
+      - inter_service_authn
+      - identity_propagation
+      - ssrf_egress_allowlist
+    keywords:
+      - service
+      - microservice
+      - internal api
+      - downstream
+      - upstream
+      - gateway
+      - rpc
+      - queue
+      - message bus
+      - internal call

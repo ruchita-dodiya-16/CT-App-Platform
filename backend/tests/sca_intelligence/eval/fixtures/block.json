@@ -1,0 +1,47 @@
+{
+    "verdict": "block",
+    "summary": "Found blocked dependencies.",
+    "blocked_packages": [
+        {
+            "ecosystem": "pypi",
+            "name": "requests",
+            "requested_specifier": "==2.19.0",
+            "resolved_version": "2.19.0",
+            "severity": "critical",
+            "reason_codes": ["known_vulnerability"],
+            "confidence": "high",
+            "reason": "Vulnerability in requests.",
+            "advisories": [
+                {
+                    "id": "CVE-2018-18074",
+                    "severity": "critical",
+                    "fixed_versions": ["2.20.0"],
+                    "url": "https://nvd.nist.gov/vuln/detail/CVE-2018-18074"
+                }
+            ],
+            "source_file": "requirements.txt",
+            "explanation": null,
+            "remediation_candidates": [],
+            "semantic_reachability": null
+        }
+    ],
+    "risky_packages": [],
+    "safer_versions": [
+        {
+            "ecosystem": "pypi",
+            "name": "requests",
+            "current_specifier": "==2.19.0",
+            "recommended_specifier": "2.20.0",
+            "reason": "Fixes critical vulnerability."
+        }
+    ],
+    "safer_alternatives": [],
+    "reasons": ["Found 1 blocked package."],
+    "metadata": {
+        "checked_at": "2026-05-04T12:00:00Z",
+        "engine_version": "sca-v1",
+        "data_sources": ["pypi_registry", "osv"],
+        "cache_hit": false,
+        "engine_capabilities": []
+    }
+}

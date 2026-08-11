@@ -1,0 +1,10 @@
+{
+  "change_id": "PR#142",
+  "score": 78,
+  "verdict": "warn",
+  "reasons": [
+    "Human reviewer covered 1/1 file but no policy_engine attestation found",
+    "Provenance present, governance score within tolerance"
+  ],
+  "chain_hash": "5cc2c4e2e2a6e8e5db05bc8c0c9e3aa6d9f8a4b3c2e1f0a9b8c7d6e5f4a3b2c1"
+}

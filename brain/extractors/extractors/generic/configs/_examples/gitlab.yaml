@@ -1,0 +1,17 @@
+config_id: gitlab
+org_id: 1
+label: GitLab MR webhook → DecisionAtom
+transport: webhook
+mode: dry_run
+atom_type: decision
+event_kind: gitlab_mr
+records_path: "$.object_attributes"
+field_map:
+  id: "$.iid"
+  payload.title: "$.title"
+  payload.summary: "$.title"
+  payload.rationale: "$.description"
+  payload.actor: "$.author.username"
+  payload.repo: "$.target.path_with_namespace"
+  payload.pr_number: "$.iid"
+  payload.kind: "literal:pr_open"

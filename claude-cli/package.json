@@ -1,0 +1,46 @@
+{
+  "name": "@cognitivtrust/cognitivtrust-claude",
+  "version": "1.1.1",
+  "description": "CognitivTrust CLI — one-command setup for Claude Code + Cursor hook integration.",
+  "keywords": [
+    "cognitivtrust",
+    "claude",
+    "claude-code",
+    "cursor",
+    "ai-security",
+    "governance",
+    "hooks",
+    "setup"
+  ],
+  "homepage": "https://cognitivtrust.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/CognitivTrust/platform.git",
+    "directory": "claude-cli"
+  },
+  "license": "MIT",
+  "author": "CognitivTrust",
+  "publishConfig": {
+    "access": "public"
+  },
+  "bin": {
+    "cognitivtrust-claude": "./bin/setup-claude.js"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "sidecar/",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "sync": "node scripts/prepack.js",
+    "prepack": "node scripts/prepack.js",
+    "pack:dry": "npm pack --dry-run",
+    "pack": "npm pack",
+    "pack:clean": "rm -f cognitivtrust-*.tgz cognitivtrust-claude-*.tgz"
+  }
+}

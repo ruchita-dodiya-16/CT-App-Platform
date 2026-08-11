@@ -1,0 +1,22 @@
+{
+  "id": "vuln-weak-crypto-001",
+  "title": "MD5 used for password hashing",
+  "threat_description": "MD5 is cryptographically broken and unsuitable for password storage",
+  "categories": ["cryptography"],
+  "archetype": "dangerous_capability_reachable",
+  "severity": "high",
+  "confidence": 0.88,
+  "locations": [
+    {
+      "repo": "test-org/vuln-repo",
+      "file": "test-org/vuln-repo/codebase/passwords.py",
+      "lines": "7-8",
+      "role": "sink"
+    }
+  ],
+  "evidence": "hashlib.md5(password.encode()).hexdigest()",
+  "attack": {"entry": "stolen hash database", "path": ["rainbow table lookup", "brute force"], "sink": "user passwords"},
+  "exploit": "Attacker obtains MD5 hashes and cracks passwords offline using rainbow tables",
+  "impact": "All user passwords compromised",
+  "fix": "Replace hashlib.md5 with bcrypt or argon2 for password hashing"
+}

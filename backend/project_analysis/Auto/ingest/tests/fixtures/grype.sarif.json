@@ -1,0 +1,38 @@
+{
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "Grype",
+          "semanticVersion": "0.74.0",
+          "rules": [
+            {
+              "id": "CVE-2023-50164",
+              "shortDescription": { "text": "Apache Struts path traversal" },
+              "properties": {
+                "tags": ["vulnerability", "CVE-2023-50164"],
+                "security-severity": "9.8"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "CVE-2023-50164",
+          "message": { "text": "Package: struts2-core, Version: 2.5.30" },
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "pom.xml" },
+                "region": { "startLine": 34 }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

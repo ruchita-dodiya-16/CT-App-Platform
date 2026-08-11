@@ -1,0 +1,169 @@
+---
+# Session: Sarah Chen — LOAN-1842 — document verification MVP
+# Tier: HEALTHY
+# Story: Tech lead implements async SHA-256 hash verification for closing docs.
+#        Clean session: accepted outcome, policy allows, efficient token use.
+
+id: sarah_loan1842_s1
+conversation_id: "a1b2c3d4-0001-5678-9abc-def123456701"
+developer_id: sarah_chen
+repo_id: loan_orchestration_svc
+tier: healthy
+initiative_key: LOAN-1842
+feature_tag: LOAN-1842
+branch_name: "feat/LOAN-1842-doc-verification-pipeline"
+model_id: "claude-sonnet-4-5"
+ide_source: cursor
+composer_mode: agent
+started_at: "2026-04-29T09:14:00"   # Tuesday, ~28 days ago
+
+dominant_intent: feature_implementation
+work_category: feature
+work_summary: "Implement async document hash verification for PDF and TIFF closing docs"
+effectiveness_score: 0.91
+context_compactions: 0
+subagent_count: 1
+end_reason: completed
+
+code_attributions:
+  - file_path: "src/orchestrator/doc_verification.py"
+    start_line: 1
+    end_line: 87
+    ai_line_count: 72
+    total_line_count: 87
+    survival_30d: true
+    survival_60d: true
+  - file_path: "tests/test_doc_verification.py"
+    start_line: 1
+    end_line: 54
+    ai_line_count: 48
+    total_line_count: 54
+    survival_30d: true
+    survival_60d: true
+
+expected_dashboard_signals:
+  - "High acceptance rate on LOAN-1842 sessions"
+  - "claude-sonnet-4-5 cost-efficient vs opus usage"
+  - "pre_pr traces on feat/LOAN-1842 branch"
+
+traces:
+  - event_type: beforeSubmitPrompt
+    verdict: allow
+    offset_seconds: 0
+    prompt_intent: feature_implementation
+    prompt_complexity: high
+    intent_confidence: 0.94
+    input_tokens: null
+    output_tokens: null
+    hook_latency_ms: 6
+    prompt_text: >
+      Implement async document hash verification for the loan closing pipeline.
+      Support SHA-256 for PDF and TIFF formats. The verifier should: (1) stream
+      large files without loading into memory, (2) compare against expected_hash
+      stored in document_vault, (3) raise DocumentTamperError if mismatch,
+      (4) log audit entry on every verification. Use existing AsyncS3Client.
+    pr_phase: pre_pr
+
+  - event_type: afterAgentResponse
+    verdict: allow
+    offset_seconds: 18
+    model_id: "claude-sonnet-4-5"
+    input_tokens: 3842
+    output_tokens: 1204
+    prompt_intent: feature_implementation
+    prompt_complexity: high
+    hook_latency_ms: 7
+    stop_status: thinking
+    loop_count: 1
+    context_usage_pct: 12.4
+    context_tokens: 24800
+    pr_phase: pre_pr
+    thought_summary: "Planning streaming hash verification with audit logging"
+
+  - event_type: PostToolUse
+    verdict: allow
+    offset_seconds: 42
+    model_id: "claude-sonnet-4-5"
+    input_tokens: 2100
+    output_tokens: 1876
+    tool_duration_ms: 312
+    tool_output_summary: "write_file: src/orchestrator/doc_verification.py (87 lines)"
+    modified_files_count: 1
+    pr_phase: pre_pr
+    code_snippet: |
+      import asyncio
+      import hashlib
+      from typing import AsyncIterator
+      from app.clients.s3 import AsyncS3Client
+      from app.models.document import DocumentRecord
+      from app.exceptions import DocumentTamperError
+      from app.audit import log_verification_event
+
+      CHUNK_SIZE = 65_536  # 64 KiB — keeps memory flat for 200 MB TIFFs
+
+      async def verify_document_hash(
+          doc: DocumentRecord,
+          s3_client: AsyncS3Client,
+      ) -> bool:
+          """Stream-verify SHA-256 hash without full memory load."""
+          sha = hashlib.sha256()
+          async for chunk in s3_client.stream_object(doc.s3_key, chunk_size=CHUNK_SIZE):
+              sha.update(chunk)
+          actual = sha.hexdigest()
+          if actual != doc.expected_hash:
+              await log_verification_event(doc.id, "tamper_detected", actual)
+              raise DocumentTamperError(
+                  f"Hash mismatch for doc {doc.id}: "
+                  f"expected={doc.expected_hash}, got={actual}"
+              )
+          await log_verification_event(doc.id, "verified_ok", actual)
+          return True
+
+  - event_type: PostToolUse
+    verdict: allow
+    offset_seconds: 68
+    model_id: "claude-sonnet-4-5"
+    input_tokens: 1820
+    output_tokens: 1543
+    tool_duration_ms: 289
+    tool_output_summary: "write_file: tests/test_doc_verification.py (54 lines)"
+    modified_files_count: 1
+    pr_phase: pre_pr
+
+  - event_type: afterFileEdit
+    verdict: allow
+    offset_seconds: 91
+    model_id: "claude-sonnet-4-5"
+    input_tokens: 512
+    output_tokens: 88
+    modified_files_count: 1
+    pr_phase: pre_pr
+
+  - event_type: beforeShellExecution
+    verdict: allow
+    offset_seconds: 112
+    exit_code: null
+    tool_output_summary: "pytest tests/test_doc_verification.py -v"
+    pr_phase: pre_pr
+
+  - event_type: afterShellExecution
+    verdict: allow
+    offset_seconds: 148
+    exit_code: 0
+    tool_duration_ms: 3620
+    tool_output_summary: "5 passed, 0 failed in 3.62s"
+    pr_phase: pre_pr
+
+  - event_type: afterAgentResponse
+    verdict: allow
+    offset_seconds: 165
+    model_id: "claude-sonnet-4-5"
+    input_tokens: 1024
+    output_tokens: 412
+    generation_outcome: accepted
+    stop_status: complete
+    loop_count: 3
+    context_usage_pct: 18.2
+    context_tokens: 36400
+    pr_phase: pre_pr
+    prompt_intent: feature_implementation

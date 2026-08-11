@@ -1,0 +1,52 @@
+{
+  "framework": "soc2",
+  "since": "2026-04-21T00:00:00Z",
+  "collected_at": "2026-05-21T20:30:00Z",
+  "overall_coverage_pct": 82.5,
+  "total_controls": 8,
+  "fully_compliant_controls": 5,
+  "gap_count": 7,
+  "controls": [
+    {
+      "control_id": "CC1.1",
+      "control_name": "Code review",
+      "severity": "high",
+      "total_records": 40,
+      "compliant_records": 36,
+      "coverage_pct": 90.0,
+      "gap_count": 4,
+      "gaps": [
+        {"change_id": "PR#142", "repo_name": "platform", "reason": "no human reviewer"},
+        {"change_id": "PR#147", "repo_name": "platform", "reason": "no human reviewer"},
+        {"change_id": "PR#152", "repo_name": "extension", "reason": "no human reviewer"},
+        {"change_id": "PR#158", "repo_name": "extension", "reason": "no human reviewer"}
+      ]
+    },
+    {
+      "control_id": "CC1.2",
+      "control_name": "Change management",
+      "severity": "medium",
+      "total_records": 40,
+      "compliant_records": 38,
+      "coverage_pct": 95.0,
+      "gap_count": 2,
+      "gaps": [
+        {"change_id": "PR#160", "repo_name": "platform", "reason": "no provenance"},
+        {"change_id": "PR#161", "repo_name": "platform", "reason": "no provenance"}
+      ]
+    },
+    {
+      "control_id": "CC2.1",
+      "control_name": "AI policy adherence",
+      "severity": "high",
+      "total_records": 30,
+      "compliant_records": 24,
+      "coverage_pct": 80.0,
+      "gap_count": 1,
+      "gaps": [
+        {"change_id": "PR#170", "repo_name": "extension", "reason": "policy override without justification"}
+      ]
+    }
+  ],
+  "chain_hash": "ae0fda1d5cdc7234ce11a3f04e6fda31cc2e72e0fbe6f5a9e1e4f0bb4e2a7c40"
+}

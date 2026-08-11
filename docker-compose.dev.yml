@@ -1,0 +1,142 @@
+# Local development overrides — adds PostgreSQL container.
+#
+# Usage (default for local dev):
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+#
+# Or set in .env (use dev only — do not append docker-compose.prod.yml):
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.dev.yml
+#
+# Do not set COMPOSE_PROFILES=prod locally; that would start cloudsql-proxy
+# from prod.yml. For Cloud SQL in production, use prod.yml + COMPOSE_PROFILES=prod.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: postgres
+    environment:
+      # Fixed dev credentials (do not inherit cloud .env). If auth fails, remove volume
+      # `platform_pgdata` once so Postgres re-initializes: `docker compose ... down && docker volume rm platform_pgdata`
+      POSTGRES_DB: ${DB_NAME:-cognitivtrust}
+      POSTGRES_USER: ${DB_USER:-ct_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-ct_pass}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # No host port — access via: docker exec postgres psql -U ct_user -d cognitivtrust
+    # or SSH tunnel: ssh -L 5432:localhost:5432 user@host
+    restart: unless-stopped
+    networks:
+      - appnet
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ct_user -d cognitivtrust"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  backend:
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    volumes:
+      - ./config/llm_profiles.yaml:/app/config/llm_profiles.yaml:ro
+    environment:
+      # Bundled Postgres only: do not inherit cloud DB_USER/PASSWORD from .env.
+      DB_HOST: ${DB_HOST:-postgres}
+      DB_USER: ${DB_USER:-ct_user}
+      DB_PASSWORD: ${DB_PASSWORD:-ct_pass}
+      DB_NAME: ${DB_NAME:-cognitivtrust}
+      # Proxy serves the API at https://<host>/api/* (path-based IP mode).
+      # Tell FastAPI so /docs emits the right openapi.json URL.
+      API_ROOT_PATH: ${API_ROOT_PATH:-/api}
+      # Swagger / ReDoc / openapi.json are protected with HTTP basic auth.
+      # If API_DOCS_PASSWORD is empty the docs routes return 404 (fail-closed).
+      API_DOCS_USER: ${API_DOCS_USER:-docs}
+      API_DOCS_PASSWORD: ${API_DOCS_PASSWORD:-docs}
+      # "otel" (default) prints spans to stdout — no extra service needed.
+      # Override to "logfire" in .env to send directly to Logfire cloud.
+      OBSERVABILITY_BACKEND: ${OBSERVABILITY_BACKEND:-otel}
+      ENVIRONMENT: development
+      # MCP Security Layer (sub-flags control which tools register; SCA requires MCP_SECURITY_SCA_ENABLED)
+      MCP_SECURITY_V1_ENABLED: ${MCP_SECURITY_V1_ENABLED:-true}
+      MCP_SECURITY_SCA_ENABLED: ${MCP_SECURITY_SCA_ENABLED:-true}
+
+  # MCP is only accessible via the proxy (ports 80/443).
+  # (base docker-compose.yml only exposes 80/443 via proxy).
+  mcp-gateway:
+    environment:
+      MCP_SECURITY_V1_ENABLED: ${MCP_SECURITY_V1_ENABLED:-true}
+      MCP_SECURITY_SCA_ENABLED: ${MCP_SECURITY_SCA_ENABLED:-true}
+
+  celery-worker:
+    volumes:
+      - ./config/llm_profiles.yaml:/app/config/llm_profiles.yaml:ro
+    environment:
+      DB_HOST: ${DB_HOST:-postgres}
+      DB_USER: ${DB_USER:-ct_user}
+      DB_PASSWORD: ${DB_PASSWORD:-ct_pass}
+      DB_NAME: ${DB_NAME:-cognitivtrust}
+      OBSERVABILITY_BACKEND: ${OBSERVABILITY_BACKEND:-otel}
+      ENVIRONMENT: development
+  celery-beat:
+    volumes:
+      - ./config/llm_profiles.yaml:/app/config/llm_profiles.yaml:ro
+    environment:
+      DB_HOST: ${DB_HOST:-postgres}
+      DB_USER: ${DB_USER:-ct_user}
+      DB_PASSWORD: ${DB_PASSWORD:-ct_pass}
+      DB_NAME: ${DB_NAME:-cognitivtrust}
+      OBSERVABILITY_BACKEND: ${OBSERVABILITY_BACKEND:-otel}
+      ENVIRONMENT: development
+
+  # ========== MkDocs (authenticated internal docs) ==========
+  # Self-contained service that builds the MkDocs site from the repo on
+  # container start and serves it behind HTTP basic auth.
+  #
+  # Named "mkdocs" (not "docs") because the marketing website already owns
+  # the /docs route (website/app/docs/page.tsx). Keeping them distinct
+  # avoids a collision on the main nginx proxy.
+  #
+  # Credentials are read from the environment (set in .env):
+  #   MKDOCS_USER          — primary username (default: "docs")
+  #   MKDOCS_PASSWORD      — primary password (REQUIRED, no default for prod)
+  #   MKDOCS_EXTRA_USERS   — optional "alice:pw1,bob:pw2" additional logins
+  #
+  # After editing anything under docs/ or mkdocs.yml, rebuild the site with:
+  #   docker compose -f docker-compose.yml -f docker-compose.dev.yml \
+  #     restart mkdocs
+  #
+  # Access the docs at:
+  #   http://localhost:8001/          (basic-auth prompt)
+  mkdocs:
+    build:
+      context: ./deploy/mkdocs
+      dockerfile: Dockerfile
+    image: ${IMAGE_REGISTRY:-cognitivtrust}/mkdocs:${IMAGE_TAG:-latest}
+    container_name: mkdocs
+    environment:
+      MKDOCS_USER: ${MKDOCS_USER:-docs}
+      MKDOCS_PASSWORD: ${MKDOCS_PASSWORD:-docs}
+      MKDOCS_EXTRA_USERS: ${MKDOCS_EXTRA_USERS:-}
+    volumes:
+      # Mount the repo read-only so `mkdocs build` at container start
+      # always reflects the latest docs/ and mkdocs.yml from the host.
+      - ./:/repo:ro
+    # No host port — docs are served via nginx proxy at /mkdocs/.
+    # SSH tunnel if you need direct access: ssh -L 8001:localhost:80 user@host
+    restart: unless-stopped
+    networks:
+      - appnet
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1/_mkdocs-health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  pgdata:
+    driver: local

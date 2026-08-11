@@ -1,0 +1,14 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://cognitivtrust.com/brain/schemas/envelope/raw.ado.json",
+  "title": "raw.ado envelope",
+  "description": "Azure DevOps webhook envelopes — git, work items, pipelines.",
+  "allOf": [
+    { "$ref": "./_base.json" },
+    {
+      "properties": {
+        "kind": { "type": "string", "minLength": 1 }
+      }
+    }
+  ]
+}

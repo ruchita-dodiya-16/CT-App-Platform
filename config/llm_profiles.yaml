@@ -1,0 +1,595 @@
+# =============================================================================
+# CognitivTrust LLM Model Profiles
+#
+# This file defines provider-agnostic model aliases used by backend/ai_runtime/.
+# Profiles are selected via LLM_PROFILE_ID environment variable (default: "default").
+#
+# SECURITY RULES:
+#   - Never store raw API keys here.
+#   - Use ${ENV_VAR_NAME} references only.
+#   - Provider credentials live in LiteLLM proxy config or environment.
+#   - This file is safe to commit (no secrets).
+#
+# ROUTING:
+#   Default routing_mode: litellm_proxy
+#   The LiteLLM proxy (at LITELLM_BASE_URL) holds all provider credentials.
+#   All requests go through the proxy as OpenAI-compatible calls.
+#
+# ADDING A NEW PROVIDER:
+#   1. Add the provider model to backend/brain/infra/litellm/litellm_config.yaml
+#   2. Add or update an alias here pointing to the new model name
+#   3. Set LLM_PROFILE_ID to the appropriate profile
+#
+# ADDING A CUSTOMER PRIVATE MODEL:
+#   1. Create a new profile section below (e.g. customer_azure_openai)
+#   2. Set routing_mode: litellm_proxy or openai_compatible
+#   3. Point aliases at the customer model name
+#   4. Deploy with LLM_PROFILE_ID=<customer_profile>
+# =============================================================================
+
+profiles:
+
+  # ---------------------------------------------------------------------------
+  # DEFAULT PROFILE
+  # Mirrors current Claude Agent SDK behavior through LiteLLM proxy.
+  # Platform model aliases map to Brain LiteLLM proxy aliases.
+  # ---------------------------------------------------------------------------
+  default:
+    routing_mode: litellm_proxy
+    litellm_base_url: ${LITELLM_BASE_URL}
+    description: >
+      Default profile routing all calls through the LiteLLM proxy.
+      Primary: Anthropic Claude Sonnet (agent_reasoner) / Haiku (agent_fast).
+      Fallback: OpenAI GPT-4o / GPT-4o-mini.
+
+    aliases:
+      # Primary agent model — complex reasoning, orchestration, architecture, threat modeling
+      # temperature=1.0 mirrors the Claude Agent SDK default (verified from local-develop-v2).
+      agent_reasoner:
+        model: platform-agent-reasoner
+        fallback_models:
+          - platform-agent-reasoner-fallback
+        temperature: 1.0
+        max_tokens: 16384
+        timeout_seconds: 300
+        retries: 2
+        supports_tools: true
+        supports_json: true
+        supports_vision: false
+        allow_fallback: true
+
+      # Fast/cheap model — runtime config stage + 3 Haiku threat specialists (parity mode).
+      # Parity: runtime_exposure, state_machine, ai_surface use agent_fast (claude-haiku-4-5).
+      agent_fast:
+        model: platform-agent-fast
+        fallback_models:
+          - platform-agent-fast-fallback
+        temperature: 0.1
+        max_tokens: 8192
+        timeout_seconds: 120
+        retries: 2
+        supports_tools: true
+        supports_json: true
+        allow_fallback: true
+
+      # Verification engine — deterministic verification; temperature=1.0 matches SDK default.
+      verifier:
+        model: platform-verifier
+        fallback_models: []
+        temperature: 1.0
+        max_tokens: 16384
+        timeout_seconds: 300
+        retries: 2
+        supports_tools: true
+        supports_json: true
+        allow_fallback: false
+
+      # AutoFix patch generator
+      patch_generator:
+        model: platform-patch-generator
+        temperature: 0.1
+        max_tokens: 8192
+        timeout_seconds: 120
+        retries: 2
+        supports_tools: true
+        supports_json: true
+        allow_fallback: true
+
+      # Multimodal / vision for Context Pack Builder (PDFs, images)
+      context_vision:
+        model: platform-context-vision
+        temperature: 0.1
+        max_tokens: 8192
+        timeout_seconds: 180
+        retries: 1
+        supports_tools: false
+        supports_json: true
+        supports_vision: true
+        allow_fallback: true
+
+      # Text extraction without vision
+      context_extraction:
+        model: platform-agent-reasoner
+        temperature: 0.15
+        max_tokens: 8192
+        timeout_seconds: 120
+        retries: 2
+        supports_tools: false
+        supports_json: true
+        supports_vision: false
+        allow_fallback: true
+
+      # Fallback extraction — vision-capable, handles PDFs/images/text
+      context_fallback:
+        model: platform-context-vision
+        fallback_models:
+          - platform-agent-reasoner
+        temperature: 0.1
+        max_tokens: 8192
+        timeout_seconds: 180
+        retries: 2
+        supports_tools: false
+        supports_json: true
+        supports_vision: true
+        allow_fallback: true
+
+      # Embeddings
+      embedding:
+        model: platform-embedding
+        timeout_seconds: 30
+        retries: 2
+        allow_fallback: false
+
+  # ---------------------------------------------------------------------------
+  # DEVELOPMENT / LOCAL PROFILE
+  # Uses litellm_direct routing — calls LiteLLM SDK directly with provider keys.
+  # Useful when LiteLLM proxy is not running locally.
+  #
+  # IMPORTANT: temperatures here match the production "default" profile so that
+  # local runs produce equivalent accuracy. Do NOT lower agent_reasoner or
+  # verifier temperature — the Claude Agent SDK used temperature=1.0 for both,
+  # and the production "default" profile replicates that.  Using temperature=0.0
+  # for the verifier causes over-rejection; temperature=0.2 for agent_reasoner
+  # reduces exploratory coverage.
+  # ---------------------------------------------------------------------------
+  local_dev:
+    routing_mode: litellm_direct
+    description: >
+      Local development profile. Calls providers directly via LiteLLM SDK.
+      Requires ANTHROPIC_API_KEY or OPENAI_API_KEY in environment.
+      Temperatures match the production default profile for parity.
+
+    aliases:
+      agent_reasoner:
+        # Pinned to Sonnet 4.5 — matches production default (platform-agent-reasoner) and old SDK baseline.
+        model: anthropic/claude-sonnet-4-5-20250929
+        api_key_env: ANTHROPIC_API_KEY
+        temperature: 1.0
+        max_tokens: 16384
+        timeout_seconds: 300
+        retries: 2
+        supports_tools: true
+        supports_json: true
+        allow_fallback: true
+        fallback_models:
+          - openai/gpt-4o-2024-11-20
+
+      agent_fast:
+        model: anthropic/claude-haiku-4-5-20251001
+        api_key_env: ANTHROPIC_API_KEY
+        temperature: 0.1
+        max_tokens: 8192
+        timeout_seconds: 120
+        retries: 2
+        supports_tools: true
+        supports_json: true
+        allow_fallback: true
+
+      verifier:
+        model: anthropic/claude-sonnet-4-5-20250929
+        api_key_env: ANTHROPIC_API_KEY
+        # temperature=1.0 matches production default — temperature=0.0 over-rejects findings.
+        temperature: 1.0
+        max_tokens: 16384
+        timeout_seconds: 300
+        retries: 2
+        supports_tools: true
+        supports_json: true
+        allow_fallback: false
+
+      patch_generator:
+        model: anthropic/claude-sonnet-4-20250514
+        api_key_env: ANTHROPIC_API_KEY
+        temperature: 0.1
+        max_tokens: 8192
+        timeout_seconds: 120
+        retries: 2
+        supports_tools: true
+        supports_json: true
+        allow_fallback: true
+
+      context_vision:
+        model: gemini/gemini-2.5-flash
+        api_key_env: GEMINI_API_KEY
+        temperature: 0.15
+        max_tokens: 8192
+        timeout_seconds: 180
+        retries: 1
+        supports_vision: true
+        supports_json: true
+        allow_fallback: true
+        fallback_models:
+          - anthropic/claude-3-5-haiku-latest
+
+      context_extraction:
+        model: gemini/gemini-2.5-flash
+        api_key_env: GEMINI_API_KEY
+        temperature: 0.15
+        max_tokens: 8192
+        timeout_seconds: 120
+        retries: 2
+        supports_json: true
+        allow_fallback: true
+
+      context_fallback:
+        model: anthropic/claude-3-5-haiku-latest
+        api_key_env: ANTHROPIC_API_KEY
+        temperature: 0.1
+        max_tokens: 8192
+        timeout_seconds: 180
+        retries: 2
+        supports_tools: false
+        supports_json: true
+        supports_vision: true
+        allow_fallback: true
+
+      embedding:
+        model: voyage/voyage-code-3
+        api_key_env: VOYAGE_API_KEY
+        timeout_seconds: 30
+        retries: 2
+        allow_fallback: false
+
+  # ---------------------------------------------------------------------------
+  # OPENAI PROFILE
+  # All aliases routed through OpenAI models via LiteLLM proxy.
+  # ---------------------------------------------------------------------------
+  openai:
+    routing_mode: litellm_proxy
+    litellm_base_url: ${LITELLM_BASE_URL}
+    description: OpenAI-only profile for customers or environments without Anthropic access.
+
+    aliases:
+      agent_reasoner:
+        model: openai/gpt-4o-2024-11-20
+        temperature: 0.2
+        max_tokens: 8192
+        timeout_seconds: 120
+        retries: 2
+        supports_tools: true
+        supports_json: true
+        allow_fallback: false
+
+      agent_fast:
+        model: openai/gpt-4o-mini
+        temperature: 0.1
+        max_tokens: 4096
+        timeout_seconds: 60
+        retries: 2
+        supports_tools: true
+        supports_json: true
+        allow_fallback: false
+
+      verifier:
+        model: openai/gpt-4o-2024-11-20
+        temperature: 0.0
+        max_tokens: 8192
+        timeout_seconds: 120
+        retries: 2
+        supports_tools: true
+        supports_json: true
+        allow_fallback: false
+
+      patch_generator:
+        model: openai/gpt-4o-2024-11-20
+        temperature: 0.1
+        max_tokens: 8192
+        timeout_seconds: 120
+        retries: 2
+        supports_tools: true
+        supports_json: true
+        allow_fallback: false
+
+      context_vision:
+        model: openai/gpt-4o-2024-11-20
+        temperature: 0.1
+        max_tokens: 4096
+        timeout_seconds: 120
+        retries: 2
+        supports_vision: true
+        supports_json: true
+        allow_fallback: false
+
+      context_extraction:
+        model: openai/gpt-4o-mini
+        temperature: 0.15
+        max_tokens: 4096
+        timeout_seconds: 120
+        retries: 2
+        supports_json: true
+        allow_fallback: false
+
+      context_fallback:
+        model: openai/gpt-4o-2024-11-20
+        temperature: 0.1
+        max_tokens: 8192
+        timeout_seconds: 120
+        retries: 2
+        supports_vision: true
+        supports_json: true
+        allow_fallback: false
+
+      embedding:
+        model: openai/text-embedding-3-large
+        timeout_seconds: 30
+        retries: 2
+        allow_fallback: false
+
+  # ---------------------------------------------------------------------------
+  # AZURE OPENAI PROFILE
+  # Customer-hosted Azure OpenAI deployment.
+  # ---------------------------------------------------------------------------
+  azure_openai:
+    routing_mode: litellm_proxy
+    litellm_base_url: ${LITELLM_BASE_URL}
+    description: Azure OpenAI deployment for enterprise customers.
+
+    aliases:
+      agent_reasoner:
+        model: azure/gpt-4o-2024-11-20
+        temperature: 0.2
+        max_tokens: 8192
+        timeout_seconds: 120
+        retries: 2
+        supports_tools: true
+        supports_json: true
+        allow_fallback: false
+
+      agent_fast:
+        model: azure/gpt-4o-mini
+        temperature: 0.1
+        max_tokens: 4096
+        timeout_seconds: 60
+        retries: 2
+        supports_tools: true
+        supports_json: true
+        allow_fallback: false
+
+      verifier:
+        model: azure/gpt-4o-2024-11-20
+        temperature: 0.0
+        max_tokens: 8192
+        timeout_seconds: 120
+        retries: 2
+        supports_tools: true
+        supports_json: true
+        allow_fallback: false
+
+      patch_generator:
+        model: azure/gpt-4o-2024-11-20
+        temperature: 0.1
+        max_tokens: 8192
+        timeout_seconds: 120
+        retries: 2
+        supports_tools: true
+        supports_json: true
+        allow_fallback: false
+
+      context_vision:
+        model: azure/gpt-4o-2024-11-20
+        temperature: 0.1
+        max_tokens: 4096
+        timeout_seconds: 120
+        retries: 2
+        supports_vision: true
+        supports_json: true
+        allow_fallback: false
+
+      context_extraction:
+        model: azure/gpt-4o-mini
+        temperature: 0.15
+        max_tokens: 4096
+        timeout_seconds: 120
+        retries: 2
+        supports_json: true
+        allow_fallback: false
+
+      context_fallback:
+        model: azure/gpt-4o-2024-11-20
+        temperature: 0.1
+        max_tokens: 8192
+        timeout_seconds: 120
+        retries: 2
+        supports_vision: true
+        supports_json: true
+        allow_fallback: false
+
+      embedding:
+        model: azure/text-embedding-3-large
+        timeout_seconds: 30
+        retries: 2
+        allow_fallback: false
+
+  # ---------------------------------------------------------------------------
+  # CUSTOMER LOCAL / PRIVATE MODEL
+  # OpenAI-compatible endpoint (vLLM, Ollama, TGI, LM Studio, custom gateway).
+  # ---------------------------------------------------------------------------
+  local_customer:
+    routing_mode: openai_compatible
+    description: >
+      Customer-hosted OpenAI-compatible model endpoint.
+      Set CUSTOMER_LLM_BASE_URL and CUSTOMER_LLM_API_KEY in environment.
+
+    aliases:
+      agent_reasoner:
+        model: openai/local-enterprise-model
+        api_base: ${CUSTOMER_LLM_BASE_URL}
+        api_key_env: CUSTOMER_LLM_API_KEY
+        temperature: 0.2
+        max_tokens: 8192
+        timeout_seconds: 180
+        retries: 2
+        supports_tools: true
+        supports_json: true
+        allow_fallback: false
+
+      agent_fast:
+        model: openai/local-enterprise-model
+        api_base: ${CUSTOMER_LLM_BASE_URL}
+        api_key_env: CUSTOMER_LLM_API_KEY
+        temperature: 0.1
+        max_tokens: 4096
+        timeout_seconds: 120
+        retries: 2
+        supports_tools: true
+        supports_json: true
+        allow_fallback: false
+
+      verifier:
+        model: openai/local-enterprise-model
+        api_base: ${CUSTOMER_LLM_BASE_URL}
+        api_key_env: CUSTOMER_LLM_API_KEY
+        temperature: 0.0
+        max_tokens: 8192
+        timeout_seconds: 180
+        retries: 2
+        supports_tools: true
+        supports_json: true
+        allow_fallback: false
+
+      patch_generator:
+        model: openai/local-enterprise-model
+        api_base: ${CUSTOMER_LLM_BASE_URL}
+        api_key_env: CUSTOMER_LLM_API_KEY
+        temperature: 0.1
+        max_tokens: 8192
+        timeout_seconds: 180
+        retries: 2
+        supports_tools: true
+        supports_json: true
+        allow_fallback: false
+
+      context_vision:
+        model: openai/local-enterprise-model
+        api_base: ${CUSTOMER_LLM_BASE_URL}
+        api_key_env: CUSTOMER_LLM_API_KEY
+        temperature: 0.1
+        max_tokens: 4096
+        timeout_seconds: 180
+        retries: 2
+        supports_json: true
+        allow_fallback: false
+
+      context_extraction:
+        model: openai/local-enterprise-model
+        api_base: ${CUSTOMER_LLM_BASE_URL}
+        api_key_env: CUSTOMER_LLM_API_KEY
+        temperature: 0.15
+        max_tokens: 4096
+        timeout_seconds: 180
+        retries: 2
+        supports_json: true
+        allow_fallback: false
+
+      context_fallback:
+        model: openai/local-enterprise-model
+        api_base: ${CUSTOMER_LLM_BASE_URL}
+        api_key_env: CUSTOMER_LLM_API_KEY
+        temperature: 0.1
+        max_tokens: 8192
+        timeout_seconds: 180
+        retries: 2
+        supports_json: true
+        allow_fallback: false
+
+      embedding:
+        model: openai/local-embedding-model
+        api_base: ${CUSTOMER_LLM_BASE_URL}
+        api_key_env: CUSTOMER_LLM_API_KEY
+        timeout_seconds: 30
+        retries: 2
+        allow_fallback: false
+
+  # ---------------------------------------------------------------------------
+  # TEST PROFILE (CI/testing — never uses real LLM calls)
+  # ---------------------------------------------------------------------------
+  test:
+    routing_mode: litellm_proxy
+    litellm_base_url: http://localhost:9999
+    description: Test profile for CI. All calls should be mocked.
+
+    aliases:
+      agent_reasoner:
+        model: test/mock-model
+        temperature: 0.0
+        max_tokens: 1024
+        timeout_seconds: 10
+        supports_tools: true
+        supports_json: true
+        allow_fallback: false
+
+      agent_fast:
+        model: test/mock-model
+        temperature: 0.0
+        max_tokens: 1024
+        timeout_seconds: 10
+        supports_tools: true
+        supports_json: true
+        allow_fallback: false
+
+      verifier:
+        model: test/mock-model
+        temperature: 0.0
+        max_tokens: 1024
+        timeout_seconds: 10
+        supports_json: true
+        allow_fallback: false
+
+      patch_generator:
+        model: test/mock-model
+        temperature: 0.0
+        max_tokens: 1024
+        timeout_seconds: 10
+        supports_json: true
+        allow_fallback: false
+
+      context_vision:
+        model: test/mock-model
+        temperature: 0.0
+        max_tokens: 1024
+        timeout_seconds: 10
+        supports_vision: true
+        supports_json: true
+        allow_fallback: false
+
+      context_extraction:
+        model: test/mock-model
+        temperature: 0.0
+        max_tokens: 1024
+        timeout_seconds: 10
+        supports_json: true
+        allow_fallback: false
+
+      context_fallback:
+        model: test/mock-model
+        temperature: 0.0
+        max_tokens: 1024
+        timeout_seconds: 10
+        supports_vision: true
+        supports_json: true
+        allow_fallback: false
+
+      embedding:
+        model: test/mock-embedding
+        timeout_seconds: 10
+        allow_fallback: false

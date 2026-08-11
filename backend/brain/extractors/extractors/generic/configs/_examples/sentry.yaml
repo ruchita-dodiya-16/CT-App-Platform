@@ -1,0 +1,16 @@
+config_id: sentry
+org_id: 1
+label: Sentry alert → IncidentAtom
+transport: webhook
+mode: dry_run
+atom_type: incident
+event_kind: sentry_alert
+records_path: "$"
+field_map:
+  id: "$.event.event_id"
+  payload.title: "$.event.title"
+  payload.summary: "$.event.message"
+  payload.severity: "$.event.level"
+  payload.affected_services: "$.event.tags[?(@[0]=='service')][1]"
+  payload.started_at: "$.event.received"
+  payload.source: "literal:sentry"

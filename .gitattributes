@@ -1,0 +1,4 @@
+# Shell scripts must use LF so Docker/Linux exec shebang works (CRLF breaks /bin/sh\r).
+*.sh text eol=lf
+# Python sources: LF in repo (pre-commit mixed-line-ending --fix=lf).
+*.py text eol=lf

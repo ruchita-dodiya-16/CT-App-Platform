@@ -1,0 +1,5 @@
+# The `files` array in package.json is the authoritative allowlist for
+# what gets published to npm.  This file exists only to silence npm
+# warnings when `files` is present.
+scripts/
+.gitignore

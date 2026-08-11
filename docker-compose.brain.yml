@@ -1,0 +1,500 @@
+services:
+  # ── Databases ──────────────────────────────────────────────────────────────
+
+  postgres-brain:
+    image: pgvector/pgvector:pg16
+    container_name: postgres-brain
+    environment:
+      POSTGRES_DB: ${BRAIN_DB_NAME:-brain}
+      POSTGRES_USER: ${BRAIN_DB_USER:-brain_user}
+      POSTGRES_PASSWORD: ${BRAIN_DB_PASSWORD:-brain_pass}
+    volumes:
+      - ./volumes/postgres-brain:/var/lib/postgresql/data
+    restart: unless-stopped
+    networks:
+      - appnet
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${BRAIN_DB_USER:-brain_user} -d ${BRAIN_DB_NAME:-brain}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  neo4j-brain:
+    image: neo4j:5-community
+    container_name: neo4j-brain
+    environment:
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:-brain-neo4j-please-change}
+      NEO4J_PLUGINS: '["apoc"]'
+      NEO4J_dbms_security_procedures_unrestricted: apoc.*
+      NEO4J_dbms_memory_heap_initial__size: 512m
+      NEO4J_dbms_memory_heap_max__size: 1500m
+      NEO4J_dbms_memory_pagecache_size: 512m
+    volumes:
+      - ./volumes/neo4j-brain/data:/data
+      - ./volumes/neo4j-brain/plugins:/plugins
+    restart: unless-stopped
+    networks:
+      - appnet
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:7474"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+  # ── Message broker ─────────────────────────────────────────────────────────
+
+  # Runs once at startup to ensure the Redpanda data directory exists and is
+  # owned by uid/gid 101 (the 'redpanda' user inside the container).
+  # Redpanda cannot create files in a root-owned bind-mount directory.
+  redpanda-volume-init:
+    image: alpine:3
+    container_name: redpanda-volume-init
+    user: root
+    volumes:
+      - ./volumes/redpanda:/var/lib/redpanda/data
+    command:
+      - sh
+      - -c
+      - |
+        mkdir -p /var/lib/redpanda/data
+        chown -R 101:101 /var/lib/redpanda/data
+        chmod 755 /var/lib/redpanda/data
+    restart: "no"
+    networks:
+      - appnet
+
+  redpanda:
+    image: redpandadata/redpanda:${REDPANDA_VERSION:-v23.3.18}
+    container_name: redpanda
+    command:
+      - redpanda
+      - start
+      - --smp=1
+      # Keep coordinator/topic memory headroom aligned with the live
+      # topic_memory_per_partition=2097152 durability setting.
+      - --memory=2G
+      - --reserve-memory=0M
+      - --overprovisioned
+      - --node-id=0
+      - --check=false
+      - --kafka-addr
+      - PLAINTEXT://0.0.0.0:9092
+      - --advertise-kafka-addr
+      - PLAINTEXT://redpanda:9092
+      - --pandaproxy-addr
+      - PLAINTEXT://0.0.0.0:8082
+      - --advertise-pandaproxy-addr
+      - PLAINTEXT://redpanda:8082
+    volumes:
+      - ./volumes/redpanda:/var/lib/redpanda/data
+    restart: unless-stopped
+    depends_on:
+      redpanda-volume-init:
+        condition: service_completed_successfully
+    networks:
+      - appnet
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -q healthy || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+
+  # ── Object storage ─────────────────────────────────────────────────────────
+
+  minio:
+    image: minio/minio:latest
+    container_name: minio
+    command: server /data --console-address :9001
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-brainminio}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-brainminio-please-change}
+    volumes:
+      - ./volumes/minio:/data
+    restart: unless-stopped
+    networks:
+      - appnet
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # ── LLM proxy ──────────────────────────────────────────────────────────────
+
+  litellm-proxy:
+    image: litellm/litellm:latest
+    container_name: litellm-proxy
+    command: ["--config", "/app/litellm_config.yaml", "--port", "4000"]
+    env_file:
+      - ./.env
+      - path: ./.env.brain
+        required: false
+    environment:
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:-brain-litellm-master-please-change}
+      STORE_MODEL_IN_DB: "False"
+      DISABLE_SCHEMA_UPDATE: "true"
+      # litellm uses its own Redis DB index to avoid namespace collisions
+      REDIS_URL: redis://${REDIS_HOST:-redis}:${REDIS_PORT:-6379}/3
+      VLLM_API_KEY: ${VLLM_API_KEY:-empty}
+      VLLM_BASE_URL: ${VLLM_BASE_URL:-http://vllm:8000/v1}
+    volumes:
+      - ./backend/brain/infra/litellm/litellm_config.yaml:/app/litellm_config.yaml:ro
+    restart: unless-stopped
+    networks:
+      - appnet
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness', timeout=5).read()"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+  # ── Brain API ──────────────────────────────────────────────────────────────
+
+  brain-api:
+    build:
+      context: ./backend/brain
+      dockerfile: api/Dockerfile
+    image: ${IMAGE_REGISTRY:-cognitivtrust}/brain-api:${IMAGE_TAG:-latest}
+    container_name: brain-api
+    env_file:
+      - ./.env
+      - path: ./.env.brain
+        required: false
+    environment:
+      BRAIN_DATABASE_URL: ${BRAIN_DATABASE_URL:-postgresql+psycopg://brain_user:brain_pass@postgres-brain:5432/brain}
+      BRAIN_DB_HOST: ${BRAIN_DB_HOST:-postgres-brain}
+      BRAIN_DB_PORT: ${BRAIN_DB_PORT:-5432}
+      BRAIN_DB_NAME: ${BRAIN_DB_NAME:-brain}
+      BRAIN_DB_USER: ${BRAIN_DB_USER:-brain_user}
+      BRAIN_DB_PASSWORD: ${BRAIN_DB_PASSWORD:-brain_pass}
+      PGB_HOST: ${BRAIN_DB_HOST:-postgres-brain}
+      PGB_PORT: ${BRAIN_DB_PORT:-5432}
+      PGB_DATABASE: ${BRAIN_DB_NAME:-brain}
+      PGB_USER: ${BRAIN_DB_USER:-brain_user}
+      PGB_PASSWORD: ${BRAIN_DB_PASSWORD:-brain_pass}
+      BRAIN_INGEST_ALLOWED_PRODUCERS: ${BRAIN_INGEST_ALLOWED_PRODUCERS:-backend}
+      BRAIN_INGEST_SHARED_SECRET_CURRENT: ${BRAIN_INGEST_SHARED_SECRET_CURRENT:-change-me}
+      BRAIN_INGEST_SHARED_SECRET_NEXT: ${BRAIN_INGEST_SHARED_SECRET_NEXT:-}
+      BRAIN_INGEST_MAX_SKEW_SECONDS: ${BRAIN_INGEST_MAX_SKEW_SECONDS:-300}
+      BRAIN_INGEST_JWT_ISSUER: ${BRAIN_INGEST_JWT_ISSUER:-backend}
+      BRAIN_INGEST_JWT_AUDIENCE: ${BRAIN_INGEST_JWT_AUDIENCE:-brain-api}
+      BRAIN_INGEST_JWT_REQUIRED_ROLE: ${BRAIN_INGEST_JWT_REQUIRED_ROLE:-brain:ingest:write}
+      BRAIN_INGEST_JWT_ALLOWED_ALGORITHMS: ${BRAIN_INGEST_JWT_ALLOWED_ALGORITHMS:-HS256,RS256,ES256}
+      BRAIN_INGEST_JWT_HS256_SECRET_CURRENT: ${BRAIN_INGEST_JWT_HS256_SECRET_CURRENT:-dev_brain_ingest_jwt_secret_change_me}
+      BRAIN_INGEST_JWT_HS256_SECRET_NEXT: ${BRAIN_INGEST_JWT_HS256_SECRET_NEXT:-}
+      BRAIN_INGEST_JWT_JWKS_JSON: ${BRAIN_INGEST_JWT_JWKS_JSON:-}
+      BRAIN_INGEST_JWT_JWKS_PATH: ${BRAIN_INGEST_JWT_JWKS_PATH:-}
+      BRAIN_INGEST_JWT_ALLOW_HS256_IN_PROD: ${BRAIN_INGEST_JWT_ALLOW_HS256_IN_PROD:-false}
+      BRAIN_ACCEPT_USER_JWT: ${BRAIN_ACCEPT_USER_JWT:-false}
+      # PRS v2/readiness defaults are on; set explicit false values to disable.
+      BRAIN_READINESS_V2_ENABLED: ${BRAIN_READINESS_V2_ENABLED:-true}
+      PRS_V2_ENABLED: ${PRS_V2_ENABLED:-true}
+      PRS_V1_SUNSET_AT: ${PRS_V1_SUNSET_AT:-}
+      PRS_PROJECT_ROLLUP_ENABLED: ${PRS_PROJECT_ROLLUP_ENABLED:-true}
+      PRS_PROJECTION_ENABLED: ${PRS_PROJECTION_ENABLED:-true}
+      PRS_GATE_RECOMMENDATION_ENABLED: ${PRS_GATE_RECOMMENDATION_ENABLED:-true}
+      PRS_LLM_EXPLAIN_ENABLED: ${PRS_LLM_EXPLAIN_ENABLED:-false}
+      PRS_LLM_PROVIDER: ${PRS_LLM_PROVIDER:-}
+      PRS_LLM_MODEL: ${PRS_LLM_MODEL:-}
+      PRS_LLM_MAX_TOKENS: ${PRS_LLM_MAX_TOKENS:-800}
+      PRS_LLM_TIMEOUT_MS: ${PRS_LLM_TIMEOUT_MS:-15000}
+      PRS_LLM_RETRY_BUDGET: ${PRS_LLM_RETRY_BUDGET:-1}
+      PRS_BROKER_ENABLED: ${PRS_BROKER_ENABLED:-true}
+      PRS_SURFACE_UI_ENABLED: ${PRS_SURFACE_UI_ENABLED:-true}
+      PRS_SURFACE_PR_COMMENT_ENABLED: ${PRS_SURFACE_PR_COMMENT_ENABLED:-true}
+      PRS_SURFACE_SLACK_ENABLED: ${PRS_SURFACE_SLACK_ENABLED:-true}
+      PRS_SURFACE_CI_ENABLED: ${PRS_SURFACE_CI_ENABLED:-true}
+      PRS_SURFACE_MCP_ENABLED: ${PRS_SURFACE_MCP_ENABLED:-true}
+      PRS_SIGNAL_SINK_ENABLED: ${PRS_SIGNAL_SINK_ENABLED:-true}
+      PRS_SIGNAL_PROJECTOR_ENABLED: ${PRS_SIGNAL_PROJECTOR_ENABLED:-true}
+      PRS_OUTCOME_JOINER_ENABLED: ${PRS_OUTCOME_JOINER_ENABLED:-true}
+      PRS_OUTCOME_JOIN_INTERVAL_S: ${PRS_OUTCOME_JOIN_INTERVAL_S:-300}
+      PRS_ACTIVE_LEARNING_ENABLED: ${PRS_ACTIVE_LEARNING_ENABLED:-true}
+      PRS_WEIGHTS_CALIBRATION_ENABLED: ${PRS_WEIGHTS_CALIBRATION_ENABLED:-true}
+      PRS_WEIGHTS_PROMOTION_ENABLED: ${PRS_WEIGHTS_PROMOTION_ENABLED:-true}
+      BRAIN_INTERNAL_DB_DSN: ${BRAIN_INTERNAL_DB_DSN:-}
+      BRAIN_EMBEDDER_URL: ${BRAIN_EMBEDDER_URL:-http://brain-embedder:9100}
+    depends_on:
+      postgres-brain:
+        condition: service_healthy
+      neo4j-brain:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - appnet
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health').read()"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  # ── Brain assembler ────────────────────────────────────────────────────────
+
+  brain-assembler:
+    build:
+      context: ./backend/brain
+      dockerfile: assembler/Dockerfile
+    image: ${IMAGE_REGISTRY:-cognitivtrust}/brain-assembler:${IMAGE_TAG:-latest}
+    container_name: brain-assembler
+    command: ["uvicorn", "brain_assembler.service:app", "--host", "0.0.0.0", "--port", "8081", "--workers", "2", "--http", "h11"]
+    env_file:
+      - ./.env
+      - path: ./.env.brain
+        required: false
+    environment:
+      # Assembler's own timeout for PR analysis is longer than client-side timeouts
+      BRAIN_ASSEMBLER_PR_TIMEOUT_MS: ${BRAIN_ASSEMBLER_PR_TIMEOUT_MS:-5000}
+      PRS_LLM_EXPLAIN_ENABLED: ${PRS_LLM_EXPLAIN_ENABLED:-false}
+      PRS_LLM_PROVIDER: ${PRS_LLM_PROVIDER:-}
+      PRS_LLM_MODEL: ${PRS_LLM_MODEL:-}
+      PRS_LLM_MAX_TOKENS: ${PRS_LLM_MAX_TOKENS:-800}
+      PRS_LLM_TIMEOUT_MS: ${PRS_LLM_TIMEOUT_MS:-15000}
+      PRS_LLM_RETRY_BUDGET: ${PRS_LLM_RETRY_BUDGET:-1}
+    restart: unless-stopped
+    networks:
+      - appnet
+    depends_on:
+      brain-api:
+        condition: service_healthy
+      neo4j-brain:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8081/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  # ── Brain embedder ─────────────────────────────────────────────────────────
+
+  brain-embedder:
+    build:
+      context: ./backend/brain
+      dockerfile: embedder/Dockerfile
+    image: ${IMAGE_REGISTRY:-cognitivtrust}/brain-embedder:${IMAGE_TAG:-latest}
+    container_name: brain-embedder
+    command: ["uvicorn", "brain_embedder.app:app", "--host", "0.0.0.0", "--port", "9100", "--workers", "2"]
+    env_file:
+      - ./.env
+      - path: ./.env.brain
+        required: false
+    restart: unless-stopped
+    networks:
+      - appnet
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9100/health', timeout=5).read()"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  # ── Brain extractors ───────────────────────────────────────────────────────
+
+  brain-extractor-realtime:
+    build:
+      context: ./backend/brain
+      dockerfile: extractors/Dockerfile.realtime
+    image: ${IMAGE_REGISTRY:-cognitivtrust}/brain-extractor-realtime:${IMAGE_TAG:-latest}
+    container_name: brain-extractor-realtime
+    command: ["celery", "-A", "extractors._framework.celery_app", "worker", "-Q", "realtime", "--loglevel=info", "--concurrency=8"]
+    env_file:
+      - ./.env
+      - path: ./.env.brain
+        required: false
+    environment:
+      WORKER_KIND: realtime
+    restart: unless-stopped
+    networks:
+      - appnet
+    depends_on:
+      brain-api:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+
+  brain-extractor-generic:
+    build:
+      context: ./backend/brain
+      dockerfile: extractors/Dockerfile.generic
+    image: ${IMAGE_REGISTRY:-cognitivtrust}/brain-extractor-generic:${IMAGE_TAG:-latest}
+    container_name: brain-extractor-generic
+    command: ["celery", "-A", "extractors._framework.celery_app", "worker", "-Q", "generic", "--loglevel=info", "--concurrency=4"]
+    env_file:
+      - ./.env
+      - path: ./.env.brain
+        required: false
+    environment:
+      WORKER_KIND: generic
+    restart: unless-stopped
+    networks:
+      - appnet
+    depends_on:
+      brain-api:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+
+  brain-extractor-polling:
+    build:
+      context: ./backend/brain
+      dockerfile: extractors/Dockerfile.polling
+    image: ${IMAGE_REGISTRY:-cognitivtrust}/brain-extractor-polling:${IMAGE_TAG:-latest}
+    container_name: brain-extractor-polling
+    # Combined beat+worker in one container (matches production config)
+    command:
+      - sh
+      - -c
+      - >
+        celery -A extractors._framework.celery_app beat
+        --loglevel=info --schedule=/tmp/celerybeat-schedule &
+        celery -A extractors._framework.celery_app worker
+        -Q polling --loglevel=info --concurrency=4
+    env_file:
+      - ./.env
+      - path: ./.env.brain
+        required: false
+    environment:
+      WORKER_KIND: polling
+      CELERY_BEAT_SCHEDULE_FILENAME: /tmp/celerybeat-schedule
+    restart: unless-stopped
+    networks:
+      - appnet
+    depends_on:
+      brain-api:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+
+  # Uses the realtime image — runs the Kafka stream consumer instead of a Celery worker
+  brain-extractor-stream:
+    image: ${IMAGE_REGISTRY:-cognitivtrust}/brain-extractor-realtime:${IMAGE_TAG:-latest}
+    container_name: brain-extractor-stream
+    command: ["python", "-m", "extractors._framework.stream_runner"]
+    env_file:
+      - ./.env
+      - path: ./.env.brain
+        required: false
+    environment:
+      WORKER_KIND: realtime
+    restart: unless-stopped
+    networks:
+      - appnet
+    depends_on:
+      brain-api:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+
+  # ── Brain linkers ──────────────────────────────────────────────────────────
+
+  brain-linker-worker:
+    build:
+      context: ./backend/brain
+      dockerfile: linkers/Dockerfile
+    image: ${IMAGE_REGISTRY:-cognitivtrust}/brain-linker:${IMAGE_TAG:-latest}
+    container_name: brain-linker-worker
+    command: ["celery", "-A", "linkers.celery_app", "worker", "--loglevel=info", "--concurrency=8"]
+    env_file:
+      - ./.env
+      - path: ./.env.brain
+        required: false
+    restart: unless-stopped
+    networks:
+      - appnet
+    depends_on:
+      brain-api:
+        condition: service_healthy
+      neo4j-brain:
+        condition: service_healthy
+
+  brain-linker-beat:
+    image: ${IMAGE_REGISTRY:-cognitivtrust}/brain-linker:${IMAGE_TAG:-latest}
+    container_name: brain-linker-beat
+    command: ["celery", "-A", "linkers.celery_app", "beat", "--loglevel=info", "--schedule=/tmp/celerybeat-schedule"]
+    env_file:
+      - ./.env
+      - path: ./.env.brain
+        required: false
+    restart: unless-stopped
+    networks:
+      - appnet
+    depends_on:
+      brain-api:
+        condition: service_healthy
+
+  brain-linker-runtime:
+    image: ${IMAGE_REGISTRY:-cognitivtrust}/brain-linker:${IMAGE_TAG:-latest}
+    container_name: brain-linker-runtime
+    command: ["python", "-m", "linkers.runtime"]
+    env_file:
+      - ./.env
+      - path: ./.env.brain
+        required: false
+    restart: unless-stopped
+    networks:
+      - appnet
+    depends_on:
+      brain-api:
+        condition: service_healthy
+      neo4j-brain:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+
+  # ── Brain learning ─────────────────────────────────────────────────────────
+
+  brain-learning-worker:
+    build:
+      context: ./backend/brain
+      dockerfile: learning/Dockerfile
+    image: ${IMAGE_REGISTRY:-cognitivtrust}/brain-learning:${IMAGE_TAG:-latest}
+    container_name: brain-learning-worker
+    command: ["celery", "-A", "learning.celery_app", "worker", "--loglevel=info", "--concurrency=4"]
+    env_file:
+      - ./.env
+      - path: ./.env.brain
+        required: false
+    restart: unless-stopped
+    networks:
+      - appnet
+    depends_on:
+      brain-api:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+
+  brain-learning-beat:
+    image: ${IMAGE_REGISTRY:-cognitivtrust}/brain-learning:${IMAGE_TAG:-latest}
+    container_name: brain-learning-beat
+    command: ["celery", "-A", "learning.celery_app", "beat", "--loglevel=info", "--schedule=/tmp/celerybeat-schedule"]
+    env_file:
+      - ./.env
+      - path: ./.env.brain
+        required: false
+    restart: unless-stopped
+    networks:
+      - appnet
+    depends_on:
+      brain-api:
+        condition: service_healthy
+
+networks:
+  appnet:

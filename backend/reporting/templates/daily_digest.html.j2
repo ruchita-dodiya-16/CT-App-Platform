@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Daily Digest — {{ payload.report_date }}</title>
+</head>
+<body style="margin:0;padding:0;background:#f1f5f9;font-family:system-ui,-apple-system,sans-serif">
+<table width="100%" cellpadding="0" cellspacing="0" style="background:#f1f5f9;padding:32px 0">
+  <tr><td align="center">
+    <table width="600" cellpadding="0" cellspacing="0" style="background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.1)">
+
+      <!-- Header -->
+      <tr>
+        <td style="background:#6d28d9;padding:28px 32px">
+          <p style="margin:0;font-size:20px;font-weight:700;color:#fff">CognitivTrust — Daily Digest</p>
+          <p style="margin:4px 0 0;font-size:13px;color:#ddd6fe">{{ payload.report_date.strftime('%A, %B ') }}{{ payload.report_date.day }}{{ payload.report_date.strftime(', %Y') }}</p>
+          {% if payload.environment %}
+          <p style="margin:8px 0 0">
+            <span style="display:inline-block;background:{% if payload.environment == 'production' %}#16a34a{% else %}#d97706{% endif %};color:#fff;font-size:11px;font-weight:700;padding:2px 10px;border-radius:12px;letter-spacing:.5px;text-transform:uppercase">{{ payload.environment }}</span>
+            {% if payload.app_host %}
+            <span style="font-size:11px;color:#c4b5fd;margin-left:8px">{{ payload.app_host }}</span>
+            {% endif %}
+          </p>
+          {% endif %}
+        </td>
+      </tr>
+
+      <!-- Activity / Growth -->
+      <tr>
+        <td style="padding:24px 32px 8px">
+          <p style="margin:0 0 12px;font-size:16px;font-weight:600;color:#1e1b4b;border-bottom:2px solid #ede9fe;padding-bottom:8px">Activity &amp; Growth</p>
+          <table width="100%" cellpadding="6" cellspacing="0">
+            <tr>
+              <td style="color:#475569;font-size:13px">Unique users</td>
+              <td align="right" style="font-weight:600;font-size:14px;color:#1e1b4b">{{ payload.posthog.unique_users if not payload.posthog.error else '—' }}</td>
+            </tr>
+            <tr style="background:#f8fafc">
+              <td style="color:#475569;font-size:13px">Sessions</td>
+              <td align="right" style="font-weight:600;font-size:14px;color:#1e1b4b">{{ payload.posthog.total_sessions if not payload.posthog.error else '—' }}</td>
+            </tr>
+            <tr>
+              <td style="color:#475569;font-size:13px">Pageviews</td>
+              <td align="right" style="font-weight:600;font-size:14px;color:#1e1b4b">{{ payload.posthog.total_pageviews if not payload.posthog.error else '—' }}</td>
+            </tr>
+            <tr style="background:#f8fafc">
+              <td style="color:#475569;font-size:13px">New signups</td>
+              <td align="right" style="font-weight:600;font-size:14px;color:#1e1b4b">{{ payload.db.new_users if not payload.db.error else '—' }}</td>
+            </tr>
+            <tr>
+              <td style="color:#475569;font-size:13px">New organisations</td>
+              <td align="right" style="font-weight:600;font-size:14px;color:#1e1b4b">{{ payload.db.new_orgs if not payload.db.error else '—' }}</td>
+            </tr>
+            <tr style="background:#f8fafc">
+              <td style="color:#475569;font-size:13px">Total users (cumulative)</td>
+              <td align="right" style="font-weight:600;font-size:14px;color:#1e1b4b">{{ payload.db.total_users if not payload.db.error else '—' }}</td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+
+      <!-- Top Pages -->
+      {% if payload.posthog.top_pages and not payload.posthog.error %}
+      <tr>
+        <td style="padding:16px 32px 8px">
+          <p style="margin:0 0 12px;font-size:15px;font-weight:600;color:#1e1b4b">Top Pages</p>
+          <table width="100%" cellpadding="5" cellspacing="0">
+            {% for page in payload.posthog.top_pages[:5] %}
+            <tr{% if loop.index is even %} style="background:#f8fafc"{% endif %}>
+              <td style="font-size:12px;color:#334155;font-family:monospace">{{ page.pathname }}</td>
+              <td align="right" style="font-size:13px;font-weight:600;color:#6d28d9">{{ page.views }}</td>
+            </tr>
+            {% endfor %}
+          </table>
+        </td>
+      </tr>
+      {% endif %}
+
+      <!-- Geography -->
+      {% if payload.posthog.top_countries and not payload.posthog.error %}
+      <tr>
+        <td style="padding:16px 32px 8px">
+          <p style="margin:0 0 12px;font-size:15px;font-weight:600;color:#1e1b4b">Geography (by sessions)</p>
+          <table width="100%" cellpadding="5" cellspacing="0">
+            {% for geo in payload.posthog.top_countries[:5] %}
+            <tr{% if loop.index is even %} style="background:#f8fafc"{% endif %}>
+              <td style="font-size:13px;color:#334155">{{ geo.country }}</td>
+              <td align="right" style="font-size:13px;font-weight:600;color:#6d28d9">{{ geo.sessions }}</td>
+            </tr>
+            {% endfor %}
+          </table>
+        </td>
+      </tr>
+      {% endif %}
+
+      <!-- Reliability -->
+      <tr>
+        <td style="padding:24px 32px 8px">
+          <p style="margin:0 0 12px;font-size:16px;font-weight:600;color:#1e1b4b;border-bottom:2px solid #fee2e2;padding-bottom:8px">Reliability</p>
+          <table width="100%" cellpadding="6" cellspacing="0">
+            <tr>
+              <td style="color:#475569;font-size:13px">Total errors</td>
+              <td align="right" style="font-weight:600;font-size:14px;color:{% if payload.sentry.total_errors > 0 %}#dc2626{% else %}#16a34a{% endif %}">{{ payload.sentry.total_errors if not payload.sentry.error else '—' }}</td>
+            </tr>
+            <tr style="background:#f8fafc">
+              <td style="color:#475569;font-size:13px">New issues</td>
+              <td align="right" style="font-weight:600;font-size:14px;color:#1e1b4b">{{ payload.sentry.new_issues if not payload.sentry.error else '—' }}</td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+
+      <!-- Top Issues -->
+      {% if payload.sentry.top_issues and not payload.sentry.error %}
+      <tr>
+        <td style="padding:8px 32px 8px">
+          <p style="margin:0 0 10px;font-size:14px;font-weight:600;color:#7f1d1d">Top Issues</p>
+          <table width="100%" cellpadding="6" cellspacing="0" style="border:1px solid #fee2e2;border-radius:6px">
+            {% for issue in payload.sentry.top_issues[:5] %}
+            <tr{% if loop.index is even %} style="background:#fff5f5"{% endif %}>
+              <td style="font-size:12px;color:#334155">
+                <a href="{{ issue.url }}" style="color:#b91c1c;text-decoration:none;font-weight:600">{{ issue.title | truncate(60) }}</a>
+                <span style="font-size:11px;color:#94a3b8;margin-left:8px">{{ issue.culprit | truncate(40) }}</span>
+              </td>
+              <td align="right" style="font-size:12px;font-weight:700;color:#dc2626;white-space:nowrap">{{ issue.count }}×</td>
+            </tr>
+            {% endfor %}
+          </table>
+        </td>
+      </tr>
+      {% endif %}
+
+      <!-- Cross-tool Correlations -->
+      {% if payload.correlations %}
+      <tr>
+        <td style="padding:24px 32px 8px">
+          <p style="margin:0 0 12px;font-size:16px;font-weight:600;color:#1e1b4b;border-bottom:2px solid #e0e7ff;padding-bottom:8px">Cross-tool Correlations</p>
+          <table width="100%" cellpadding="6" cellspacing="0">
+            {% for c in payload.correlations %}
+            <tr{% if loop.index is even %} style="background:#f8fafc"{% endif %}>
+              <td style="font-size:12px">
+                <a href="{{ c.sentry_issue.url }}" style="color:#b91c1c;text-decoration:none">Sentry</a>
+                {% if c.posthog_session_url %}
+                · <a href="{{ c.posthog_session_url }}" style="color:#7c3aed;text-decoration:none">Replay</a>
+                {% endif %}
+                {% if c.logfire_trace_url %}
+                · <a href="{{ c.logfire_trace_url }}" style="color:#0369a1;text-decoration:none">Trace</a>
+                {% endif %}
+              </td>
+              <td style="font-size:12px;color:#334155">{{ c.sentry_issue.title | truncate(55) }}</td>
+              <td align="right" style="font-size:12px;color:#dc2626;font-weight:600">{{ c.sentry_issue.count }}×</td>
+            </tr>
+            {% endfor %}
+          </table>
+        </td>
+      </tr>
+      {% endif %}
+
+      <!-- AI Workflows (Logfire placeholder) -->
+      <tr>
+        <td style="padding:24px 32px 8px">
+          <p style="margin:0 0 12px;font-size:16px;font-weight:600;color:#1e1b4b;border-bottom:2px solid #e0f2fe;padding-bottom:8px">AI Workflows</p>
+          {% if payload.logfire.available %}
+          <table width="100%" cellpadding="6" cellspacing="0">
+            <tr>
+              <td style="color:#475569;font-size:13px">Workflows run</td>
+              <td align="right" style="font-weight:600;font-size:14px;color:#1e1b4b">{{ payload.logfire.ai_workflows_run }}</td>
+            </tr>
+            <tr style="background:#f8fafc">
+              <td style="color:#475569;font-size:13px">Total tokens</td>
+              <td align="right" style="font-weight:600;font-size:14px;color:#1e1b4b">{{ payload.logfire.ai_total_tokens | default('—') }}</td>
+            </tr>
+          </table>
+          {% else %}
+          <p style="margin:0;font-size:13px;color:#94a3b8;font-style:italic">Logfire integration pending — AI workflow metrics will appear here once enabled.</p>
+          {% endif %}
+        </td>
+      </tr>
+
+      <!-- Footer -->
+      <tr>
+        <td style="padding:20px 32px;background:#f8fafc;border-top:1px solid #e2e8f0">
+          <p style="margin:0;font-size:11px;color:#94a3b8;text-align:center">
+            CognitivTrust Platform · {{ payload.environment | upper }} · Generated {{ payload.report_date }} ·
+            <a href="https://sentry.io" style="color:#6d28d9;text-decoration:none">Sentry</a> ·
+            <a href="https://app.posthog.com" style="color:#6d28d9;text-decoration:none">PostHog</a>
+          </p>
+        </td>
+      </tr>
+
+    </table>
+  </td></tr>
+</table>
+</body>
+</html>

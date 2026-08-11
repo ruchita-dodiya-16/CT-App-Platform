@@ -1,0 +1,12 @@
+{
+  "plugin_id": "atlassian_forge_jira",
+  "display_name": "Atlassian Forge - Jira",
+  "description": "Internal Jira ticket plugin managed by the Atlassian Forge shared plugin.",
+  "category": "ticket_orchestration",
+  "status": "internal",
+  "sub_of": "atlassian_forge",
+  "capabilities": ["webhooks", "fetch_tickets", "create_tickets", "update_tickets"],
+  "credential_type": "forge_system_token",
+  "supports_refresh": false,
+  "connect_flow": { "type": "none" }
+}

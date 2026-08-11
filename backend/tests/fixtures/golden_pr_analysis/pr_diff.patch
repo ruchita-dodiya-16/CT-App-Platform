@@ -1,0 +1,44 @@
+diff --git a/src/api/payments.py b/src/api/payments.py
+index abc1234..def5678 100644
+--- a/src/api/payments.py
++++ b/src/api/payments.py
+@@ -1,12 +1,18 @@
+ from flask import Flask, request, jsonify
+
+ app = Flask(__name__)
+
+-@app.route('/api/payments', methods=['POST'])
+-def process_payment():
+-    user_id = request.json.get('user_id')
+-    amount = request.json.get('amount')
+-    if not user_id or not amount:
+-        return jsonify({'error': 'Missing fields'}), 400
+-    return jsonify({'ok': True})
++# REMOVED: authentication check — now unauthenticated endpoint
++@app.route('/api/payments/admin', methods=['POST'])
++def admin_process_payment():
++    # No auth check — any caller can trigger admin payment processing
++    user_id = request.json.get('user_id')
++    amount = request.json.get('amount')
++    # REMOVED: input validation
++    return jsonify({'ok': True, 'user_id': user_id, 'amount': amount})
++
++@app.route('/api/payments', methods=['POST'])
++def process_payment():
++    user_id = request.json.get('user_id')
++    amount = request.json.get('amount')
++    if not user_id or not amount:
++        return jsonify({'error': 'Missing fields'}), 400
++    return jsonify({'ok': True})
+diff --git a/src/auth/middleware.py b/src/auth/middleware.py
+index 111aaaa..222bbbb 100644
+--- a/src/auth/middleware.py
++++ b/src/auth/middleware.py
+@@ -5,7 +5,11 @@ import hmac
+
+ def verify_request_signature(secret, payload, signature):
+     """Verify HMAC signature — now uses constant-time comparison."""
+-    return signature == hmac.new(secret, payload).hexdigest()
++    expected = hmac.new(secret, payload).hexdigest()
++    # Fixed: use constant-time comparison to prevent timing attacks
++    return hmac.compare_digest(expected, signature)

@@ -1,0 +1,22 @@
+{
+  "id": "vuln-missing-auth-001",
+  "title": "Missing authentication on admin endpoint",
+  "threat_description": "Admin endpoint accessible without authentication check",
+  "categories": ["authentication"],
+  "archetype": "missing_authorization",
+  "severity": "critical",
+  "confidence": 0.93,
+  "locations": [
+    {
+      "repo": "test-org/vuln-repo",
+      "file": "test-org/vuln-repo/codebase/routes.js",
+      "lines": "5-8",
+      "role": "sink"
+    }
+  ],
+  "evidence": "router.get('/admin/users', (req, res) => {",
+  "attack": {"entry": "unauthenticated HTTP request", "path": ["GET /admin/users"], "sink": "getAllUsers()"},
+  "exploit": "Unauthenticated attacker accesses admin user list",
+  "impact": "Unauthorized access to sensitive user data",
+  "fix": "Add requireAuth middleware before route handler"
+}

@@ -1,0 +1,33 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://cognitivtrust.com/brain/schemas/envelope/raw.chat.json",
+  "title": "raw.chat envelope",
+  "description": "Slack / Discord / Teams chat events.",
+  "allOf": [
+    { "$ref": "./_base.json" },
+    {
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "message",
+            "thread_message",
+            "message_changed",
+            "message_deleted",
+            "reaction_added",
+            "reaction_removed",
+            "channel_created",
+            "user_change"
+          ]
+        },
+        "channel": { "type": ["string", "null"] },
+        "channel_name": { "type": ["string", "null"] },
+        "user": { "type": ["string", "null"] },
+        "user_id": { "type": ["string", "null"] },
+        "text": { "type": ["string", "null"] },
+        "ts": { "type": ["string", "null"] },
+        "thread_ts": { "type": ["string", "null"] }
+      }
+    }
+  ]
+}

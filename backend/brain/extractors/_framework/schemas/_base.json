@@ -1,0 +1,44 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://cognitivtrust.com/brain/schemas/envelope/_base.json",
+  "title": "Brain raw.* envelope base contract",
+  "description": "Every raw.<topic> envelope must extend this base shape. See envelope_contract.md.",
+  "type": "object",
+  "required": ["org_id", "kind", "event_time", "actor", "repo", "payload"],
+  "properties": {
+    "org_id": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Multi-tenant scope. Used as Kafka key + RBAC discriminator."
+    },
+    "kind": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Event subtype within the topic (e.g. pr_open, ticket_created)."
+    },
+    "event_time": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 wall-clock time of the world event."
+    },
+    "actor": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Source-native handle that generated the event."
+    },
+    "repo": {
+      "type": "string",
+      "description": "Repo identifier (org/repo). Empty string for org-wide events."
+    },
+    "payload": {
+      "type": "object",
+      "description": "Topic-specific event body. Validated by the per-topic schema."
+    },
+    "source": { "type": "string" },
+    "external_id": { "type": "string" },
+    "change_id": { "type": ["string", "null"] },
+    "request_id": { "type": "string" },
+    "raw": { "type": "object" }
+  },
+  "additionalProperties": true
+}

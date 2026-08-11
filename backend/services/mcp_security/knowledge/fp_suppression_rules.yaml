@@ -1,0 +1,45 @@
+version: 1
+rules:
+  - id: "fp_orm_parameterized_sqli"
+    when:
+      category: "input_tampering"
+      signals:
+        orm_parameterized: "^true$"
+    drop: true
+    reason: "ORM parameterization defeats SQL injection."
+  - id: "fp_bearer_auth_csrf"
+    when:
+      category: "csrf_missing"
+      signals:
+        bearer_auth_in_diff: "^true$"
+        cookie_auth_in_diff: "^false$"
+    drop: true
+    reason: "Bearer-token auth is not vulnerable to CSRF."
+  - id: "fp_dead_code"
+    when:
+      category: ".*"
+      signals:
+        dead_code: "^true$"
+    drop: true
+    reason: "Code path is unreachable."
+  - id: "fp_framework_auto_xss"
+    when:
+      category: "input_tampering"
+      signals:
+        framework_hint: "^(react|nextjs|vue|angular)$"
+    drop: true
+    reason: "Framework auto-escapes; XSS surface mitigated."
+  - id: "fp_internal_only_auth"
+    when:
+      category: "broken_object_auth"
+      signals:
+        internal_only_endpoint: "^true$"
+    drop: true
+    reason: "Endpoint is internal-only; no untrusted caller."
+  - id: "fp_password_hash_logging"
+    when:
+      category: "insecure_logging"
+      signals:
+        logged_value_kind: "^password_hash$"
+    drop: true
+    reason: "Password hash is not a sensitive secret on its own."

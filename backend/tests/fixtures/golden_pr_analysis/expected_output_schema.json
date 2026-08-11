@@ -1,0 +1,23 @@
+{
+  "description": "Expected structure for PR analysis output against golden diff",
+  "minimum_findings": 1,
+  "required_finding_fields": ["title", "threat_description", "categories", "archetype", "severity", "confidence", "locations", "evidence", "attack", "exploit", "impact", "fix"],
+  "allowed_pr_statuses": ["new", "introduced", "modified", "mitigated"],
+  "expected_detections": [
+    {
+      "pattern": "admin_process_payment|unauthenticated|no auth",
+      "expected_pr_status": "new",
+      "description": "New unauthenticated admin endpoint should be detected as a new finding"
+    },
+    {
+      "pattern": "input validation|missing.*valid|removed.*valid",
+      "expected_pr_status": "introduced",
+      "description": "Removed input validation should be detected as an introduced threat"
+    },
+    {
+      "pattern": "timing|compare_digest|constant.time",
+      "expected_pr_status": "mitigated",
+      "description": "HMAC timing fix should be detected as a mitigated finding"
+    }
+  ]
+}

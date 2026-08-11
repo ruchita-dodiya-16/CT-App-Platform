@@ -1,0 +1,1 @@
+"""ProvenanceAtom consumer."""

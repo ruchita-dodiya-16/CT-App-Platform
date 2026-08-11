@@ -1,0 +1,40 @@
+{
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "CodeQL",
+          "semanticVersion": "2.15.0",
+          "rules": [
+            {
+              "id": "py/sql-injection",
+              "shortDescription": { "text": "SQL injection" },
+              "fullDescription": { "text": "User-controlled data used in a SQL query without proper sanitization." },
+              "defaultConfiguration": { "level": "error" },
+              "properties": {
+                "tags": ["security", "CWE-89"],
+                "security-severity": "9.0"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "py/sql-injection",
+          "message": { "text": "SQL injection vulnerability in query construction" },
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "backend/api/users.py" },
+                "region": { "startLine": 88, "endLine": 90, "startColumn": 12 }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

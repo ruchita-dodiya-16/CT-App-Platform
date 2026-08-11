@@ -1,0 +1,59 @@
+{
+  "results": [
+    {
+      "source": {
+        "path": "requirements.txt",
+        "type": "pip"
+      },
+      "packages": [
+        {
+          "package": {
+            "name": "requests",
+            "version": "2.25.0",
+            "ecosystem": "PyPI"
+          },
+          "vulnerabilities": [
+            {
+              "id": "GHSA-j8r2-6x86-q33q",
+              "summary": "Requests proxy credential leak on redirect",
+              "details": "Requests versions before 2.31.0 leak Proxy-Authorization headers to destination servers during HTTPS redirects.",
+              "aliases": ["CVE-2023-32681"],
+              "severity": [
+                {
+                  "type": "CVSS_V3",
+                  "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:C/C:H/I:N/A:N"
+                }
+              ],
+              "affected": [
+                {
+                  "package": { "name": "requests", "ecosystem": "PyPI" },
+                  "ranges": [
+                    { "type": "ECOSYSTEM", "events": [{ "introduced": "0" }, { "fixed": "2.31.0" }] }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "package": {
+            "name": "cryptography",
+            "version": "38.0.0",
+            "ecosystem": "PyPI"
+          },
+          "vulnerabilities": [
+            {
+              "id": "CVE-2023-49083",
+              "summary": "cryptography NULL pointer dereference with PKCS7 certificates",
+              "details": "Calling load_pem_pkcs7_certificates or load_der_pkcs7_certificates with certain malformed data can trigger a NULL pointer dereference.",
+              "aliases": ["GHSA-jfhm-5ghh-2f97"],
+              "severity": [
+                { "type": "CVSS_V3", "score": "7.5" }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

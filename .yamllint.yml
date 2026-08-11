@@ -1,0 +1,43 @@
+# yamllint configuration — applies to all YAML files checked by the
+# yamllint pre-commit hook (see .pre-commit-config.yaml).
+#
+# Rationale for each tweak:
+#
+#   line-length: 260
+#     GitHub Actions workflows embed long shell commands, jq payloads, and
+#     OCI image URLs. E8-style checklist rows use long single-line flow maps.
+#     260 keeps those readable without disabling the rule entirely.
+#
+#   document-start: disable
+#     We don't use the optional `---` document separator. Turning it off
+#     keeps the top of every file free of boilerplate.
+#
+#   truthy:  check-keys: false
+#     GitHub Actions uses `on:` as a reserved workflow trigger key.
+#     yamllint's default `truthy` rule flags it as a mis-typed boolean.
+#     Disabling key-checking keeps value-level truthy linting intact
+#     (so `foo: yes` / `bar: No` are still caught) while permitting the
+#     `on:` idiom used by every workflow in .github/workflows/.
+#
+#   colons: disable
+#     cicd.yml deliberately column-aligns job outputs, env blocks, and
+#     buildx cache directives for readability:
+#         image_tag:        ${{ ... }}
+#         short_sha:        ${{ ... }}
+#     The default `colons` rule forbids >1 space after a colon. We
+#     prefer the aligned style and disable the rule rather than break
+#     ~40 aligned blocks.
+extends: default
+
+rules:
+  line-length:
+    # Checklist-style rows (e.g. E8) use single-line flow mappings.
+    max: 260
+  document-start: disable
+  truthy:
+    check-keys: false
+  colons: disable
+  # Knowledge files use `{ key: value }` flow style for readability.
+  braces:
+    min-spaces-inside: 0
+    max-spaces-inside: 1

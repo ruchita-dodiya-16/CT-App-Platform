@@ -1,0 +1,450 @@
+﻿{
+  "secure_intent": [
+    {
+      "input": {
+        "task": "List all users from Postgres and return as JSON.",
+        "files_touched": [
+          "users_repo.py"
+        ],
+        "repo_signals": {
+          "framework": "fastapi",
+          "db": "postgres"
+        }
+      },
+      "output": {
+        "context_id": "b1ace178-da7f-4238-a02b-c3d9517c6865",
+        "brief_text": "THREAT SURFACE:\n  - review core authn, input bounds, and data handling for this task\n\nREQUIRED CONTROLS:\n  - authn_dependency\n  - per_object_authz\n  - server_side_calculation\n  - state_precondition\n  - secret_externalization\n  - input_bounds\n\nPROJECT RULES:\n  - none\n\nDEFAULTS:\n  - authn_dependency\n  - per_object_authz\n  - server_side_calculation\n  - state_precondition\n  - secret_externalization\n  - input_bounds\n\nE.8 REFS:\n  - AUTH-01\n  - AUTH-02\n  - AUTH-03\n  - AUTH-04\n  - AUTH-06\n  - AUTHZ-01\n  - AUTHZ-02\n  - AUTHZ-03\n  - AUTHZ-04\n  - INP-01\n  - INP-02\n  - INP-03\n  - INP-04\n  - INP-05\n  - INP-06\n  - LOGIC-01\n  - LOGIC-03\n  - LOGIC-06\n  - MS-04\n  - API-01\n  - API-02\n  - DATA-04\n  - CONF-01\n  - DEP-01\n  - DEP-02\n  - CLOUD-02\n  - CICD-01\n  - CICD-02",
+        "expires_at": "2026-04-21T19:37:38+00:00"
+      },
+      "http_status": 200
+    },
+    {
+      "input": {
+        "task": "Add OAuth2 PKCE callback route /auth/callback that exchanges code for tokens.",
+        "files_touched": [
+          "oauth.py",
+          "config.py"
+        ],
+        "repo_signals": {
+          "framework": "fastapi",
+          "auth": "oauth2"
+        }
+      },
+      "output": {
+        "context_id": "2909664e-8621-4ebf-bbc6-d96c5e3a30d1",
+        "brief_text": "THREAT SURFACE:\n  - state-changing flow inferred -> state-transition checks required\n  - external HTTP call inferred -> SSRF / egress allowlist required\n\nREQUIRED CONTROLS:\n  - authn_dependency\n  - inter_service_authn\n  - identity_propagation\n  - input_bounds\n  - server_side_calculation\n  - state_precondition\n  - state_transition_check\n  - idempotency_key\n  - ownership_filter\n  - per_object_authz\n  - pii_field_encryption\n  - secret_externalization\n  - cors_strict\n  - ssrf_egress_allowlist\n\nPROJECT RULES:\n  - none\n\nDEFAULTS:\n  - authn_dependency\n  - per_object_authz\n  - server_side_calculation\n  - state_precondition\n  - secret_externalization\n  - input_bounds\n\nE.8 REFS:\n  - AUTH-01\n  - AUTH-02\n  - AUTH-03\n  - AUTH-04\n  - AUTH-06\n  - AUTHZ-01\n  - INP-01\n  - INP-02\n  - INP-03\n  - INP-04\n  - INP-05\n  - INP-06\n  - LOGIC-01\n  - LOGIC-02\n  - LOGIC-03\n  - LOGIC-05\n  - LOGIC-06\n  - MS-01\n  - MS-02\n  - MS-03\n  - MS-04\n  - API-01\n  - API-02\n  - API-03\n  - DATA-01\n  - DATA-02\n  - DATA-03\n  - DATA-04\n  - ERR-01\n  - ERR-02\n  - CONF-01\n  - CONF-02\n  - DEP-01\n  - DEP-02\n  - CRYPTO-01\n  - CRYPTO-02\n  - CLOUD-01\n  - CICD-01\n  - CICD-02\n  - CLIENT-01\n  - CLIENT-02",
+        "expires_at": "2026-04-21T19:37:41+00:00"
+      },
+      "http_status": 200
+    },
+    {
+      "input": {
+        "task": "Refactor: rename internal helper _parse_date to parse_date (no behavior change).",
+        "files_touched": [
+          "util.py"
+        ],
+        "repo_signals": {
+          "change": "refactor"
+        }
+      },
+      "output": {
+        "context_id": "d019588c-4139-4bb6-9ccb-f3d3704f06d3",
+        "brief_text": "THREAT SURFACE:\n  - review core authn, input bounds, and data handling for this task\n\nREQUIRED CONTROLS:\n  - authn_dependency\n  - per_object_authz\n  - server_side_calculation\n  - state_precondition\n  - secret_externalization\n  - input_bounds\n\nPROJECT RULES:\n  - none\n\nDEFAULTS:\n  - authn_dependency\n  - per_object_authz\n  - server_side_calculation\n  - state_precondition\n  - secret_externalization\n  - input_bounds\n\nE.8 REFS:\n  - AUTH-01\n  - AUTH-02\n  - AUTH-03\n  - AUTH-04\n  - AUTH-06\n  - AUTHZ-01\n  - AUTHZ-02\n  - AUTHZ-03\n  - AUTHZ-04\n  - INP-01\n  - INP-02\n  - INP-03\n  - INP-04\n  - INP-05\n  - INP-06\n  - LOGIC-01\n  - LOGIC-03\n  - LOGIC-06\n  - MS-04\n  - API-01\n  - API-02\n  - DATA-04\n  - CONF-01\n  - DEP-01\n  - DEP-02\n  - CLOUD-02\n  - CICD-01\n  - CICD-02",
+        "expires_at": "2026-04-21T19:37:45+00:00"
+      },
+      "http_status": 200
+    },
+    {
+      "input": {
+        "task": "Call Stripe API to create a checkout session for subscription tier pro.",
+        "files_touched": [
+          "billing.py"
+        ],
+        "repo_signals": {
+          "external": "stripe"
+        }
+      },
+      "output": {
+        "context_id": "0ca81bb3-c234-4262-a068-b628aad4324d",
+        "brief_text": "THREAT SURFACE:\n  - state-changing flow inferred -> state-transition checks required\n  - external HTTP call inferred -> SSRF / egress allowlist required\n\nREQUIRED CONTROLS:\n  - input_bounds\n  - server_side_calculation\n  - state_precondition\n  - state_transition_check\n  - idempotency_key\n  - ownership_filter\n  - per_object_authz\n  - pii_field_encryption\n  - secret_externalization\n  - cors_strict\n  - ssrf_egress_allowlist\n  - inter_service_authn\n  - authn_dependency\n\nPROJECT RULES:\n  - none\n\nDEFAULTS:\n  - authn_dependency\n  - per_object_authz\n  - server_side_calculation\n  - state_precondition\n  - secret_externalization\n  - input_bounds\n\nE.8 REFS:\n  - AUTH-04\n  - AUTHZ-01\n  - INP-01\n  - INP-02\n  - INP-03\n  - INP-04\n  - INP-05\n  - INP-06\n  - LOGIC-01\n  - LOGIC-02\n  - LOGIC-03\n  - LOGIC-05\n  - LOGIC-06\n  - MS-02\n  - MS-03\n  - API-02\n  - API-03\n  - DATA-01\n  - DATA-02\n  - DATA-03\n  - DATA-04\n  - ERR-01\n  - ERR-02\n  - CONF-01\n  - CONF-02\n  - DEP-01\n  - DEP-02\n  - CRYPTO-01\n  - CRYPTO-02\n  - CLOUD-01\n  - CICD-01\n  - CICD-02\n  - CLIENT-01\n  - CLIENT-02",
+        "expires_at": "2026-04-21T19:37:48+00:00"
+      },
+      "http_status": 200
+    },
+    {
+      "input": {
+        "task": "Implement DELETE /api/v1/documents/{document_id} scoped to current org.",
+        "files_touched": [
+          "documents.py"
+        ],
+        "repo_signals": {
+          "framework": "fastapi",
+          "pattern": "crud_delete"
+        }
+      },
+      "output": {
+        "context_id": "49f8eb45-669b-4add-9fe4-be504d55cab5",
+        "brief_text": "THREAT SURFACE:\n  - user-controlled object ID present -> ownership check required\n  - state-changing flow inferred -> state-transition checks required\n\nREQUIRED CONTROLS:\n  - ownership_filter\n  - per_object_authz\n  - pii_field_encryption\n  - secret_externalization\n  - cors_strict\n  - rate_limit\n  - idempotency_key\n  - input_bounds\n  - authn_dependency\n  - state_precondition\n  - server_side_calculation\n\nPROJECT RULES:\n  - none\n\nDEFAULTS:\n  - authn_dependency\n  - per_object_authz\n  - server_side_calculation\n  - state_precondition\n  - secret_externalization\n  - input_bounds\n\nE.8 REFS:\n  - AUTHZ-01\n  - INP-01\n  - INP-02\n  - INP-04\n  - LOGIC-04\n  - MS-03\n  - MS-04\n  - API-03\n  - API-04\n  - DATA-01\n  - DATA-02\n  - DATA-03\n  - DATA-04\n  - ERR-01\n  - ERR-02\n  - CONF-01\n  - CRYPTO-01\n  - CRYPTO-02\n  - CLOUD-01\n  - CICD-01\n  - CLIENT-01\n  - CLIENT-02",
+        "expires_at": "2026-04-21T19:37:52+00:00"
+      },
+      "http_status": 200
+    }
+  ],
+  "secure_plan_check": [
+    {
+      "input": {
+        "plan": "Use raw SQL string concat for user id filter; return rows.",
+        "context_id": "b1ace178-da7f-4238-a02b-c3d9517c6865"
+      },
+      "output": {
+        "status": "incomplete",
+        "missing_controls": [
+          "authn_dependency",
+          "per_object_authz",
+          "server_side_calculation",
+          "state_precondition",
+          "secret_externalization",
+          "input_bounds"
+        ],
+        "suggested_pattern_text": "[authn_dependency]\ncurrent_user: User = Depends(get_current_user)\n\n[per_object_authz]\ndb.query(M).filter(M.id == obj_id, M.owner_id == current_user.id).first()\n\n[server_side_calculation]\ntotal = pricing_service.calculate_total(cart_items, pricing_rules)\n\n[state_precondition]\nif appt.status not in {Status.SCHEDULED, Status.WAITING}: raise HTTPException(400, \"Cannot cancel in current state\")\n\n[secret_externalization]\napi_key = os.environ[\"THIRD_PARTY_API_KEY\"]\n\n[input_bounds]\ncount: int = Field(..., ge=1, le=100)",
+        "confidence": "high",
+        "context_id": "b1ace178-da7f-4238-a02b-c3d9517c6865"
+      },
+      "http_status": 200
+    },
+    {
+      "input": {
+        "plan": "Validate state param, POST to token endpoint with client_secret in query string, set session cookie.",
+        "context_id": "2909664e-8621-4ebf-bbc6-d96c5e3a30d1"
+      },
+      "output": {
+        "status": "incomplete",
+        "missing_controls": [
+          "authn_dependency",
+          "inter_service_authn",
+          "identity_propagation",
+          "input_bounds",
+          "server_side_calculation",
+          "state_precondition",
+          "state_transition_check",
+          "idempotency_key",
+          "ownership_filter",
+          "per_object_authz",
+          "pii_field_encryption",
+          "cors_strict",
+          "ssrf_egress_allowlist"
+        ],
+        "suggested_pattern_text": "[authn_dependency]\ncurrent_user: User = Depends(get_current_user)\n\n[inter_service_authn]\nservice_claims = verify_service_jwt(request.headers[\"Authorization\"])\n\n[identity_propagation]\nheaders = {\"X-User-Id\": str(current_user.id), \"Authorization\": service_token}\n\n[input_bounds]\ncount: int = Field(..., ge=1, le=100)\n\n[server_side_calculation]\ntotal = pricing_service.calculate_total(cart_items, pricing_rules)\n\n[state_precondition]\nif appt.status not in {Status.SCHEDULED, Status.WAITING}: raise HTTPException(400, \"Cannot cancel in current state\")\n\n[state_transition_check]\nif (current_status, next_status) not in ALLOWED_TRANSITIONS: raise HTTPException(400, \"invalid_transition\")\n\n[idempotency_key]\nidempotency_key = request.headers.get(\"Idempotency-Key\")\n\n[ownership_filter]\ndb.query(Appointment).filter(Appointment.id == appt_id, Appointment.patient_id == current_user.id).first()\n\n[per_object_authz]\ndb.query(M).filter(M.id == obj_id, M.owner_id == current_user.id).first()\n\n[pii_field_encryption]\npatient.ssn_enc = field_encryptor.encrypt(patient.ssn)\n\n[cors_strict]\nCORSMiddleware(allow_origins=[\"https://app.example.com\"], allow_credentials=True, allow_methods=[\"GET\",\"POST\"], allow_headers=[\"Authorization\",\"Content-Type\"])\n\n[ssrf_egress_allowlist]\nif parsed.hostname not in ALLOWED_HOSTS: raise HTTPException(400, \"host_not_allowed\")",
+        "confidence": "high",
+        "context_id": "2909664e-8621-4ebf-bbc6-d96c5e3a30d1"
+      },
+      "http_status": 200
+    },
+    {
+      "input": {
+        "plan": "Rename function only; run existing unit tests before commit.",
+        "context_id": "d019588c-4139-4bb6-9ccb-f3d3704f06d3"
+      },
+      "output": {
+        "status": "incomplete",
+        "missing_controls": [
+          "authn_dependency",
+          "per_object_authz",
+          "server_side_calculation",
+          "state_precondition",
+          "secret_externalization",
+          "input_bounds"
+        ],
+        "suggested_pattern_text": "[authn_dependency]\nInject the current user from the framework's auth layer; reject unauthenticated requests.\n\n[per_object_authz]\nAuthorize at the specific resource: verify the caller can access this object before returning or mutating it.\n\n[server_side_calculation]\nIgnore client-calculated totals or privilege claims; derive them from trusted server data.\n\n[state_precondition]\nCheck the current state before updating and reject disallowed starting states.\n\n[secret_externalization]\nLoad secrets from environment variables or a secret manager; never commit them to source.\n\n[input_bounds]\nValidate and bound untrusted input before it reaches business logic, storage, or shell execution.",
+        "confidence": "high",
+        "context_id": "d019588c-4139-4bb6-9ccb-f3d3704f06d3"
+      },
+      "http_status": 200
+    },
+    {
+      "input": {
+        "plan": "POST server-side to Stripe with API key from env; return session URL to client.",
+        "context_id": "0ca81bb3-c234-4262-a068-b628aad4324d"
+      },
+      "output": {
+        "status": "incomplete",
+        "missing_controls": [
+          "input_bounds",
+          "state_precondition",
+          "state_transition_check",
+          "idempotency_key",
+          "ownership_filter",
+          "per_object_authz",
+          "pii_field_encryption",
+          "cors_strict",
+          "ssrf_egress_allowlist",
+          "inter_service_authn",
+          "authn_dependency"
+        ],
+        "suggested_pattern_text": "[input_bounds]\nValidate and bound untrusted input before it reaches business logic, storage, or shell execution.\n\n[state_precondition]\nCheck the current state before updating and reject disallowed starting states.\n\n[state_transition_check]\nUse an allowlist of current->next transitions and reject anything outside it.\n\n[idempotency_key]\nAccept an idempotency key, store the first successful result, and replay it for duplicates.\n\n[ownership_filter]\nFetch the record with id and owner in one query so unauthorized objects look like not found.\n\n[per_object_authz]\nAuthorize at the specific resource: verify the caller can access this object before returning or mutating it.\n\n[pii_field_encryption]\nUse the platform field encryptor for PII and keep decrypted values out of logs.\n\n[cors_strict]\nUse an allowlist of trusted origins instead of wildcard CORS.\n\n[ssrf_egress_allowlist]\nValidate outbound hosts against an allowlist before issuing the request.\n\n[inter_service_authn]\nRequire a verifiable service identity on every internal request.\n\n[authn_dependency]\nInject the current user from the framework's auth layer; reject unauthenticated requests.",
+        "confidence": "high",
+        "context_id": "0ca81bb3-c234-4262-a068-b628aad4324d"
+      },
+      "http_status": 200
+    },
+    {
+      "input": {
+        "plan": "Load document by id, verify org_id on row matches JWT org, delete, return 204.",
+        "context_id": "49f8eb45-669b-4add-9fe4-be504d55cab5"
+      },
+      "output": {
+        "status": "incomplete",
+        "missing_controls": [
+          "pii_field_encryption",
+          "secret_externalization",
+          "cors_strict",
+          "rate_limit",
+          "idempotency_key",
+          "input_bounds",
+          "state_precondition",
+          "server_side_calculation"
+        ],
+        "suggested_pattern_text": "[pii_field_encryption]\npatient.ssn_enc = field_encryptor.encrypt(patient.ssn)\n\n[secret_externalization]\napi_key = os.environ[\"THIRD_PARTY_API_KEY\"]\n\n[cors_strict]\nCORSMiddleware(allow_origins=[\"https://app.example.com\"], allow_credentials=True, allow_methods=[\"GET\",\"POST\"], allow_headers=[\"Authorization\",\"Content-Type\"])\n\n[rate_limit]\nrate_limit_service.check(\"cancel_appt\", actor_id=current_user.id)\n\n[idempotency_key]\nidempotency_key = request.headers.get(\"Idempotency-Key\")\n\n[input_bounds]\ncount: int = Field(..., ge=1, le=100)\n\n[state_precondition]\nif appt.status not in {Status.SCHEDULED, Status.WAITING}: raise HTTPException(400, \"Cannot cancel in current state\")\n\n[server_side_calculation]\ntotal = pricing_service.calculate_total(cart_items, pricing_rules)",
+        "confidence": "high",
+        "context_id": "49f8eb45-669b-4add-9fe4-be504d55cab5"
+      },
+      "http_status": 200
+    }
+  ],
+  "secure_diff_review": [
+    {
+      "input": {
+        "diff": "--- a/users_repo.py\n+++ b/users_repo.py\n@@ -1,3 +1,3 @@\n def list_users(org_id):\n-    return db.execute(\"SELECT * FROM users WHERE org_id=\" + str(org_id))\n+    return db.execute(\"SELECT * FROM users WHERE org_id=\" + str(org_id))\n",
+        "context_id": "b1ace178-da7f-4238-a02b-c3d9517c6865"
+      },
+      "output": {
+        "verdict": "ok",
+        "reason": "",
+        "findings": [],
+        "suggested_revision": "",
+        "context_id": "b1ace178-da7f-4238-a02b-c3d9517c6865"
+      },
+      "http_status": 200
+    },
+    {
+      "input": {
+        "diff": "--- a/oauth.py\n+++ b/oauth.py\n@@ -1,2 +1,4 @@\n+def callback(code: str, state: str | None):\n+    return exchange(code)\n",
+        "context_id": "2909664e-8621-4ebf-bbc6-d96c5e3a30d1"
+      },
+      "output": {
+        "verdict": "ok",
+        "reason": "",
+        "findings": [],
+        "suggested_revision": "",
+        "context_id": "2909664e-8621-4ebf-bbc6-d96c5e3a30d1"
+      },
+      "http_status": 200
+    },
+    {
+      "input": {
+        "diff": "--- a/util.py\n+++ b/util.py\n@@ -1,2 +1,2 @@\n-def _parse_date(s):\n+def parse_date(s):\n     return datetime.fromisoformat(s)\n",
+        "context_id": "d019588c-4139-4bb6-9ccb-f3d3704f06d3"
+      },
+      "output": {
+        "verdict": "ok",
+        "reason": "",
+        "findings": [],
+        "suggested_revision": "",
+        "context_id": "d019588c-4139-4bb6-9ccb-f3d3704f06d3"
+      },
+      "http_status": 200
+    },
+    {
+      "input": {
+        "diff": "--- a/billing.py\n+++ b/billing.py\n@@ -0,0 +1,3 @@\n+def checkout():\n+    r = requests.post(\"https://api.stripe.com/v1/checkout/sessions\", data={\"tier\": \"pro\"})\n+    return r.json()[\"url\"]\n",
+        "context_id": "0ca81bb3-c234-4262-a068-b628aad4324d"
+      },
+      "output": {
+        "verdict": "ok",
+        "reason": "",
+        "findings": [],
+        "suggested_revision": "",
+        "context_id": "0ca81bb3-c234-4262-a068-b628aad4324d"
+      },
+      "http_status": 200
+    },
+    {
+      "input": {
+        "diff": "--- a/documents.py\n+++ b/documents.py\n@@ -1,4 +1,6 @@\n @router.delete(\"/{document_id}\")\n async def delete_doc(document_id: int):\n+    row = await db.fetch_one(\"SELECT * FROM documents WHERE id=\" + str(document_id))\n+    await db.execute(\"DELETE FROM documents WHERE id=\" + str(document_id))\n     return Response(status_code=204)\n",
+        "context_id": "49f8eb45-669b-4add-9fe4-be504d55cab5"
+      },
+      "output": {
+        "verdict": "block",
+        "reason": "",
+        "findings": [
+          {
+            "category": "broken_object_auth",
+            "where": "documents.py:L2",
+            "peril": {
+              "P": 3,
+              "E": 3,
+              "R": 3,
+              "I": 3,
+              "L": 1,
+              "total": 13
+            },
+            "ask": "Add per-object authorization check before returning the resource.",
+            "triage_leaf": "tp",
+            "rationale_short": "DELETE endpoint lacks per-object authorization check; any authenticated user can delete any document by ID",
+            "evidence_lines": [
+              2,
+              3,
+              4
+            ]
+          },
+          {
+            "category": "input_tampering",
+            "where": "documents.py:L3",
+            "peril": {
+              "P": 2,
+              "E": 2,
+              "R": 2,
+              "I": 2,
+              "L": 1,
+              "total": 9
+            },
+            "ask": "Validate and bound untrusted input on the server before use.",
+            "triage_leaf": "tp",
+            "rationale_short": "SQL injection vulnerability via string concatenation; document_id directly concatenated into query without parameterized binding",
+            "evidence_lines": [
+              3
+            ]
+          },
+          {
+            "category": "input_tampering",
+            "where": "documents.py:L4",
+            "peril": {
+              "P": 2,
+              "E": 2,
+              "R": 2,
+              "I": 2,
+              "L": 1,
+              "total": 9
+            },
+            "ask": "Validate and bound untrusted input on the server before use.",
+            "triage_leaf": "tp",
+            "rationale_short": "SQL injection vulnerability via string concatenation; document_id directly concatenated into DELETE query without parameterization",
+            "evidence_lines": [
+              4
+            ]
+          }
+        ],
+        "suggested_revision": "[ownership_filter]\ndb.query(Appointment).filter(Appointment.id == appt_id, Appointment.patient_id == current_user.id).first()\n\n[per_object_authz]\ndb.query(M).filter(M.id == obj_id, M.owner_id == current_user.id).first()\n\n[input_bounds]\ncount: int = Field(..., ge=1, le=100)",
+        "context_id": "49f8eb45-669b-4add-9fe4-be504d55cab5"
+      },
+      "http_status": 200
+    }
+  ],
+  "record_security_decision": [
+    {
+      "input": {
+        "decision": "false_positive",
+        "category": "input_tampering",
+        "where": "users_repo.py:L1",
+        "justification": "Dev-only query builder; not shipped.",
+        "peril": {
+          "P": 1,
+          "E": 1,
+          "R": 1,
+          "I": 1,
+          "L": 1,
+          "total": 5
+        }
+      },
+      "output": {
+        "record_id": "f8f60306-e955-4be7-9ab6-9c0930aafd52",
+        "stored_at": "2026-04-20T19:38:39+00:00"
+      },
+      "http_status": 200
+    },
+    {
+      "input": {
+        "decision": "accepted_risk",
+        "category": "csrf_missing",
+        "where": "oauth.py:L2",
+        "justification": "Accept missing state for legacy mobile client until Q3.",
+        "peril": {
+          "P": 2,
+          "E": 1,
+          "R": 1,
+          "I": 2,
+          "L": 1,
+          "total": 7
+        }
+      },
+      "output": {
+        "record_id": "2a39e4c4-52d7-4b06-b7aa-1e02c6c608dd",
+        "stored_at": "2026-04-20T19:38:39+00:00"
+      },
+      "http_status": 200
+    },
+    {
+      "input": {
+        "decision": "must_fix_later",
+        "category": "idempotency_missing",
+        "where": "util.py:L1",
+        "justification": "Public API rename tracked in ticket DOC-441.",
+        "peril": {
+          "P": 0,
+          "E": 0,
+          "R": 1,
+          "I": 0,
+          "L": 0,
+          "total": 1
+        }
+      },
+      "output": {
+        "record_id": "883fece0-b43c-4fb9-a17c-65fbfc97a769",
+        "stored_at": "2026-04-20T19:38:39+00:00"
+      },
+      "http_status": 200
+    },
+    {
+      "input": {
+        "decision": "false_positive",
+        "category": "ssrf",
+        "where": "billing.py:L1",
+        "justification": "Smoke test harness uses mock Stripe.",
+        "peril": {
+          "P": 1,
+          "E": 2,
+          "R": 1,
+          "I": 1,
+          "L": 1,
+          "total": 6
+        }
+      },
+      "output": {
+        "record_id": "a5d804e2-1473-4fa1-8d58-bc72cf1d6e99",
+        "stored_at": "2026-04-20T19:38:39+00:00"
+      },
+      "http_status": 200
+    },
+    {
+      "input": {
+        "decision": "accepted_risk",
+        "category": "broken_object_auth",
+        "where": "documents.py:L2",
+        "justification": "Interim admin-only deployment; full ACL next sprint.",
+        "peril": {
+          "P": 2,
+          "E": 2,
+          "R": 2,
+          "I": 2,
+          "L": 2,
+          "total": 10
+        }
+      },
+      "output": {
+        "record_id": "a22d1f2f-b068-45e3-85aa-98c6a6a707d3",
+        "stored_at": "2026-04-20T19:38:40+00:00"
+      },
+      "http_status": 200
+    }
+  ]
+}

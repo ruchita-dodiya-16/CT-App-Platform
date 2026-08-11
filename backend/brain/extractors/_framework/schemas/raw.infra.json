@@ -1,0 +1,30 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://cognitivtrust.com/brain/schemas/envelope/raw.infra.json",
+  "title": "raw.infra envelope",
+  "description": "IaC and runtime infra events: Terraform / Pulumi / Crossplane apply, k8s controller observations.",
+  "allOf": [
+    { "$ref": "./_base.json" },
+    {
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "infra_apply_succeeded",
+            "infra_apply_failed",
+            "service_provisioned",
+            "service_deprovisioned",
+            "data_store_provisioned",
+            "data_store_deprovisioned",
+            "trust_boundary_changed",
+            "capacity_snapshot",
+            "feature_flag_changed"
+          ]
+        },
+        "payload": {
+          "type": "object"
+        }
+      }
+    }
+  ]
+}

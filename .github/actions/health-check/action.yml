@@ -1,0 +1,105 @@
+name: Post-Deploy Health Check
+description: >
+  Docker-native container health check executed on the remote VM.
+  Does not rely on exposed ports, curl, or SSL — purely inspects Docker state.
+  Optionally runs the Brain smoke test when brain_enabled is true.
+  Optionally checks the mkdocs container when mkdocs_enabled is true.
+
+inputs:
+  gcp_user:
+    description: SSH username on the GCP VM (value of GCP_USER secret)
+    required: true
+  gcp_host:
+    description: Hostname or IP of the GCP VM (value of GCP_HOST secret)
+    required: true
+  compose_extra_file:
+    description: >
+      Second compose override file to pass alongside docker-compose.yml.
+      e.g. docker-compose.prod.yml  or  docker-compose.dev.yml
+    required: true
+  brain_enabled:
+    description: >
+      When true, also runs `make brain-smoke` on the VM after the platform
+      health check passes. Requires docker-compose.brain.yml to be present.
+    required: false
+    default: "false"
+  mkdocs_enabled:
+    description: >
+      When true, also checks the mkdocs container health after the platform
+      health check passes.
+    required: false
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Check container health on VM
+      shell: bash
+      run: |
+        echo "==> Waiting for services to stabilise..."
+        sleep 20
+        ssh "${{ inputs.gcp_user }}@${{ inputs.gcp_host }}" \
+          COMPOSE_EXTRA="${{ inputs.compose_extra_file }}" \
+          bash -s << 'EOF'
+          cd ~/platform
+          COMPOSE_FILES="-f docker-compose.yml -f ${COMPOSE_EXTRA}"
+
+          echo "── Container status ─────────────────────────"
+          docker compose ${COMPOSE_FILES} ps
+          echo ""
+
+          echo "── Health check (Docker-native) ─────────────"
+          FAILED=0
+          for svc in backend mcp-gateway frontend website proxy; do
+            STATUS=$(docker inspect --format='{{.State.Status}}' "${svc}" 2>/dev/null || echo "missing")
+            HEALTH=$(docker inspect --format='{{if .State.Health}}{{.State.Health.Status}}{{else}}no-healthcheck{{end}}' "${svc}" 2>/dev/null || echo "missing")
+            if [ "$STATUS" = "running" ]; then
+              echo "  OK   ${svc}: status=${STATUS}  health=${HEALTH}"
+            else
+              echo "  FAIL ${svc}: status=${STATUS}  health=${HEALTH}"
+              FAILED=$((FAILED+1))
+            fi
+          done
+          echo ""
+
+          echo "── Running image versions ───────────────────"
+          for svc in backend mcp-gateway frontend website proxy; do
+            echo "  ${svc}: $(docker inspect --format='{{.Config.Image}}' "${svc}" 2>/dev/null || echo 'NOT RUNNING')"
+          done
+
+          [ "$FAILED" -eq 0 ] || exit 1
+        EOF
+
+    - name: Brain smoke test
+      shell: bash
+      if: ${{ inputs.brain_enabled == 'true' }}
+      run: |
+        ssh "${{ inputs.gcp_user }}@${{ inputs.gcp_host }}" \
+          bash -s << 'BRAINEOF'
+          cd ~/platform
+          if [ ! -f docker-compose.brain.yml ]; then
+            echo "==> docker-compose.brain.yml not present — skipping brain smoke test"
+            exit 0
+          fi
+          echo "── Brain smoke test ──────────────────────────"
+          make brain-smoke
+          echo "── Brain smoke test passed ───────────────────"
+        BRAINEOF
+
+    - name: MkDocs health check
+      shell: bash
+      if: ${{ inputs.mkdocs_enabled == 'true' }}
+      run: |
+        ssh "${{ inputs.gcp_user }}@${{ inputs.gcp_host }}" \
+          bash -s << 'MKDOCSEOF'
+          echo "── MkDocs health check ───────────────────────"
+          STATUS=$(docker inspect --format='{{.State.Status}}' mkdocs 2>/dev/null || echo "missing")
+          HEALTH=$(docker inspect --format='{{if .State.Health}}{{.State.Health.Status}}{{else}}no-healthcheck{{end}}' mkdocs 2>/dev/null || echo "missing")
+          if [ "$STATUS" = "running" ]; then
+            echo "  OK   mkdocs: status=${STATUS}  health=${HEALTH}"
+          else
+            echo "  FAIL mkdocs: status=${STATUS}  health=${HEALTH}"
+            exit 1
+          fi
+          echo "── MkDocs health check passed ────────────────"
+        MKDOCSEOF

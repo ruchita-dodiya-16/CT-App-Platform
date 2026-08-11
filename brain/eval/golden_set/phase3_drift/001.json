@@ -1,0 +1,18 @@
+{
+  "id": "phase3_drift_001",
+  "bucket": "phase3_drift",
+  "strategy": "phase3_drift",
+  "input": {
+    "org_id": 1,
+    "project_id": "proj_demo_auth",
+    "baseline_change_id": "chg_8a2f",
+    "current_change_id": "chg_8a30"
+  },
+  "expectations": {
+    "must_cite_atom_ids": ["threat:tampering_payment"],
+    "drift_tags_present": ["baseline", "current"],
+    "min_precision_at_10": 0.85,
+    "max_latency_ms_p95": 1600
+  },
+  "tags": ["drift", "baseline-vs-current"]
+}

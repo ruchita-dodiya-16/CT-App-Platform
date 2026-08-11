@@ -1,0 +1,200 @@
+---
+# Session: Derek Walsh — LOAN-2251 — Closing cost calculator refactor
+# Tier: ATTENTION
+# Story: Derek uses claude-opus-4-5 for a simple docstring/type-hint cleanup
+#        task that warrants claude-haiku at most.  Cost is 8x what it should be.
+#        Modified outcomes — AI output partially correct but needs heavy editing.
+#        Rising cost flag for management persona.
+
+id: derek_loan2251_s1
+conversation_id: "a1b2c3d4-0007-5678-9abc-def123456707"
+developer_id: derek_walsh
+repo_id: loan_orchestration_svc
+tier: attention
+initiative_key: LOAN-2251
+feature_tag: LOAN-2251
+branch_name: "feat/LOAN-2251-closing-cost-calculator"
+model_id: "claude-opus-4-5"
+ide_source: cursor
+composer_mode: normal
+started_at: "2026-05-20T13:15:00"   # Wednesday, ~7 days ago
+
+dominant_intent: refactoring
+work_category: refactoring
+work_summary: "Extract closing-cost calculator — using opus for docstring/type work"
+effectiveness_score: 0.44
+context_compactions: 1
+subagent_count: 0
+end_reason: completed
+
+expected_dashboard_signals:
+  - "High cost in cost_by_developer for derek.walsh — 8x team average for this task tier"
+  - "claude-opus-4-5 visible as dominant expensive model"
+  - "Modified outcomes indicate partial rework"
+  - "Management persona: rising cost alert for LOAN-2251"
+
+traces:
+  - event_type: beforeSubmitPrompt
+    verdict: allow
+    offset_seconds: 0
+    prompt_intent: refactoring
+    prompt_complexity: low
+    intent_confidence: 0.83
+    input_tokens: null
+    output_tokens: null
+    prompt_text: >
+      Add type hints and docstrings to closing_cost_calculator.py.
+      Nothing structural — just improve readability and mypy compliance.
+
+  - event_type: afterAgentResponse
+    verdict: allow
+    offset_seconds: 31
+    model_id: "claude-opus-4-5"
+    input_tokens: 6840
+    output_tokens: 4210
+    hook_latency_ms: 22
+    stop_status: thinking
+    loop_count: 1
+    context_usage_pct: 21.4
+    context_tokens: 42800
+    thought_summary: "Adding type hints and comprehensive docstrings to calculator"
+
+  - event_type: PostToolUse
+    verdict: allow
+    offset_seconds: 68
+    model_id: "claude-opus-4-5"
+    input_tokens: 4920
+    output_tokens: 3840
+    tool_duration_ms: 642
+    tool_output_summary: "write_file: src/closing_cost/calculator.py (type hints + docstrings)"
+    modified_files_count: 1
+    code_snippet: |
+      def calculate_closing_costs(
+          loan_amount: float,
+          property_value: float,
+          state_code: str,
+          county_fips: str,
+          loan_type: str = "conventional",
+      ) -> ClosingCostBreakdown:
+          """
+          Calculate all closing costs for a residential mortgage loan.
+
+          Args:
+              loan_amount: Principal loan amount in USD.
+              property_value: Appraised property value in USD.
+              state_code: Two-letter US state code (e.g. "CA", "TX").
+              county_fips: Five-digit FIPS county code for recording fees.
+              loan_type: Loan product type — "conventional", "fha", "va", "usda".
+
+          Returns:
+              ClosingCostBreakdown with itemised fees, totals, and APR impact.
+          """
+
+  - event_type: afterFileEdit
+    verdict: allow
+    offset_seconds: 91
+    model_id: "claude-opus-4-5"
+    input_tokens: 1840
+    output_tokens: 420
+    modified_files_count: 1
+
+  # Second opus call for a trivial fix — using sledgehammer for a nail
+  - event_type: beforeSubmitPrompt
+    verdict: allow
+    offset_seconds: 145
+    prompt_intent: refactoring
+    prompt_complexity: low
+    input_tokens: null
+    output_tokens: null
+    prompt_text: >
+      The docstring for calculate_recording_fees is wrong — fix the Returns
+      section to say "float" not "int".
+
+  - event_type: afterAgentResponse
+    verdict: allow
+    offset_seconds: 172
+    model_id: "claude-opus-4-5"
+    input_tokens: 5840
+    output_tokens: 2180
+    hook_latency_ms: 19
+    stop_status: context_compaction
+    loop_count: 1
+    context_usage_pct: 39.2
+    context_tokens: 78400
+
+  - event_type: PostToolUse
+    verdict: allow
+    offset_seconds: 198
+    model_id: "claude-opus-4-5"
+    input_tokens: 3240
+    output_tokens: 1820
+    tool_duration_ms: 388
+    tool_output_summary: "edit_file: src/closing_cost/calculator.py (1 line change)"
+    modified_files_count: 1
+
+  - event_type: beforeShellExecution
+    verdict: allow
+    offset_seconds: 218
+    tool_output_summary: "mypy src/closing_cost/ --ignore-missing-imports"
+
+  - event_type: afterShellExecution
+    verdict: allow
+    offset_seconds: 241
+    exit_code: 1
+    tool_duration_ms: 4120
+    tool_output_summary: "3 mypy errors: incompatible return type (opus missed them)"
+
+  # Third opus call to fix mypy errors — still not haiku
+  - event_type: beforeSubmitPrompt
+    verdict: allow
+    offset_seconds: 275
+    prompt_intent: refactoring
+    prompt_complexity: low
+    input_tokens: null
+    output_tokens: null
+    prompt_text: >
+      Fix the 3 mypy type errors in calculator.py.
+
+  - event_type: afterAgentResponse
+    verdict: allow
+    offset_seconds: 299
+    model_id: "claude-opus-4-5"
+    input_tokens: 6120
+    output_tokens: 1940
+    hook_latency_ms: 18
+    stop_status: thinking
+    loop_count: 1
+
+  - event_type: PostToolUse
+    verdict: allow
+    offset_seconds: 324
+    model_id: "claude-opus-4-5"
+    input_tokens: 2840
+    output_tokens: 1280
+    tool_duration_ms: 281
+    tool_output_summary: "edit_file: src/closing_cost/calculator.py (3 type fixes)"
+    modified_files_count: 1
+
+  - event_type: beforeShellExecution
+    verdict: allow
+    offset_seconds: 341
+    tool_output_summary: "mypy src/closing_cost/ --ignore-missing-imports"
+
+  - event_type: afterShellExecution
+    verdict: allow
+    offset_seconds: 368
+    exit_code: 0
+    tool_duration_ms: 3940
+    tool_output_summary: "Success: no issues found in 12 source files"
+
+  - event_type: afterAgentResponse
+    verdict: allow
+    offset_seconds: 385
+    model_id: "claude-opus-4-5"
+    input_tokens: 1840
+    output_tokens: 612
+    generation_outcome: modified
+    stop_status: complete
+    loop_count: 3
+    context_usage_pct: 44.8
+    prompt_intent: refactoring

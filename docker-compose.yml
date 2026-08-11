@@ -1,0 +1,488 @@
+services:
+
+  # ========== Reverse Proxy (Single Entry Point) ==========
+  # The ONLY service that exposes ports to the host.
+  # Routes traffic to internal services via Docker DNS.
+  #
+  # Modes:
+  #   Domain mode:   set any DOMAIN_* var — each service gets a virtual host + LE cert
+  #   nip.io auto:   leave all DOMAIN_* empty + set PUBLIC_IP + SSL_EMAIL — proxy
+  #                  auto-populates www/app/api/mcp/brain/docs-<IP>.nip.io subdomains
+  #   Loopback only: no public IP detected — self-signed TLS, path-based routing
+  #
+  # Usage:
+  #   docker compose up -d
+
+  proxy:
+    build:
+      context: ./deploy/proxy
+      dockerfile: Dockerfile
+    image: ${IMAGE_REGISTRY:-cognitivtrust}/proxy:${IMAGE_TAG:-latest}
+    container_name: proxy
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      # Set any/all to override with custom domains (virtual-host + Let's Encrypt).
+      # Leave all empty to use nip.io auto-subdomains when PUBLIC_IP is real.
+      DOMAIN_WEBSITE:  ${DOMAIN_WEBSITE:-}
+      DOMAIN_PLATFORM: ${DOMAIN_PLATFORM:-}
+      DOMAIN_API:      ${DOMAIN_API:-}
+      DOMAIN_MCP:      ${DOMAIN_MCP:-}
+      DOMAIN_BRAIN:    ${DOMAIN_BRAIN:-}   # brain-api:8080 (optional — needs brain compose)
+      DOMAIN_DOCS:     ${DOMAIN_DOCS:-}    # mkdocs:80     (optional — needs mkdocs compose)
+      SSL_EMAIL: ${SSL_EMAIL:-}
+      PUBLIC_IP: ${PUBLIC_IP:-127.0.0.1}
+      # Feature flags — enable proxy routing for optional services.
+      # Set to "true" only when the corresponding service is actually running.
+      BRAIN_ENABLED:   ${BRAIN_ENABLED:-false}   # enables /brain-api/ + DOMAIN_BRAIN routing
+      MKDOCS_ENABLED:  ${MKDOCS_ENABLED:-false}  # enables /mkdocs/ + DOMAIN_DOCS routing
+    volumes:
+      - ./volumes/proxy/certs:/etc/nginx/certs
+      - ./volumes/proxy/letsencrypt:/etc/letsencrypt
+      - ./volumes/proxy/certbot-webroot:/var/www/certbot
+      - ./volumes/proxy/logs:/var/log/nginx
+    depends_on:
+      website:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - appnet
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost/nginx-health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+  # ========== Message Queue & Cache ==========
+
+  redis-aof-init:
+    image: redis:7-alpine
+    container_name: redis-aof-init
+    volumes:
+      - ./volumes/redis:/data
+    command:
+      - sh
+      - -c
+      - |
+        if [ -f /data/appendonlydir/appendonly.aof.manifest ]; then
+          echo y | redis-check-aof --fix /data/appendonlydir/appendonly.aof.manifest
+        fi
+    restart: "no"
+    networks:
+      - appnet
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    volumes:
+      - ./volumes/redis:/data
+    depends_on:
+      redis-aof-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    networks:
+      - appnet
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-ct_user}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS:-ct_pass}
+      RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST:-ct_vhost}
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: >-
+        -rabbit consumer_timeout ${RABBITMQ_CONSUMER_TIMEOUT_MS:-3600000}
+    volumes:
+      - ./volumes/rabbitmq:/var/lib/rabbitmq
+    restart: unless-stopped
+    networks:
+      - appnet
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # ========== Backend API ==========
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: ${IMAGE_REGISTRY:-cognitivtrust}/backend:${IMAGE_TAG:-latest}
+    container_name: backend
+    env_file:
+      - ./.env
+    environment:
+      DB_HOST: ${DB_HOST:-postgres}
+      DB_PORT: ${DB_PORT:-5432}
+      DB_USER: ${DB_USER:-ct_user}
+      DB_PASSWORD: ${DB_PASSWORD:-ct_pass}
+      DB_NAME: ${DB_NAME:-cognitivtrust}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://ct_user:ct_pass@postgres:5432/cognitivtrust}
+      REDIS_URL: redis://redis:6379/0
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-ct_user}:${RABBITMQ_PASS:-ct_pass}@rabbitmq:5672/${RABBITMQ_VHOST:-ct_vhost}
+      OBSERVABILITY_BACKEND: ${OBSERVABILITY_BACKEND:-logfire}
+      LOGFIRE_TOKEN: ${LOGFIRE_TOKEN:-}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-production}
+      SENTRY_SEND_PII: ${SENTRY_SEND_PII:-false}
+      POSTHOG_API_KEY: ${POSTHOG_API_KEY:-}
+      ORG_WORKSPACE_ROOT: /organization_workspace
+      UPLOAD_DIR: /organization_workspace
+      MCP_SECURITY_SCA_ENABLED: ${MCP_SECURITY_SCA_ENABLED:-true}
+      # SCA extended analysis — defaults align with repo `.env.example` (section «SCA — extended analysis»)
+      MCP_SECURITY_SCA_TRANSITIVE_ENABLED: ${MCP_SECURITY_SCA_TRANSITIVE_ENABLED:-true}
+      MCP_SECURITY_SCA_EXPLOITABILITY_ENABLED: ${MCP_SECURITY_SCA_EXPLOITABILITY_ENABLED:-true}
+      MCP_SECURITY_SCA_REACHABILITY_ENABLED: ${MCP_SECURITY_SCA_REACHABILITY_ENABLED:-true}
+      SCA_TRANSITIVE_MAX_NODES: ${SCA_TRANSITIVE_MAX_NODES:-5000}
+      SCA_TRANSITIVE_MAX_EDGES: ${SCA_TRANSITIVE_MAX_EDGES:-20000}
+      SCA_REACHABILITY_MAX_FILES: ${SCA_REACHABILITY_MAX_FILES:-5000}
+      SCA_REACHABILITY_MAX_FILE_BYTES: ${SCA_REACHABILITY_MAX_FILE_BYTES:-2000000}
+      SCA_REACHABILITY_MAX_TOTAL_BYTES: ${SCA_REACHABILITY_MAX_TOTAL_BYTES:-50000000}
+      SCA_EPSS_TIMEOUT_MS: ${SCA_EPSS_TIMEOUT_MS:-15000}
+      SCA_EPSS_CACHE_TTL_SECONDS: ${SCA_EPSS_CACHE_TTL_SECONDS:-86400}
+      SCA_KEV_CACHE_TTL_SECONDS: ${SCA_KEV_CACHE_TTL_SECONDS:-86400}
+      PRS_PLATFORM_ENABLED: ${PRS_PLATFORM_ENABLED:-true}
+      PRS_PLATFORM_UI_ENABLED: ${PRS_PLATFORM_UI_ENABLED:-true}
+      PRS_PLATFORM_TASKS_ENABLED: ${PRS_PLATFORM_TASKS_ENABLED:-true}
+      PRS_PLATFORM_PR_COMMENT_ENABLED: ${PRS_PLATFORM_PR_COMMENT_ENABLED:-true}
+      PRS_PLATFORM_MCP_ENABLED: ${PRS_PLATFORM_MCP_ENABLED:-true}
+      PRS_PLATFORM_CI_ENABLED: ${PRS_PLATFORM_CI_ENABLED:-true}
+      PRS_PLATFORM_BASELINE_SYNC_ENABLED: ${PRS_PLATFORM_BASELINE_SYNC_ENABLED:-true}
+      PRS_PLATFORM_CI_SCORE_THRESHOLD: ${PRS_PLATFORM_CI_SCORE_THRESHOLD:-70}
+      PRS_PLATFORM_CI_FAIL_ON_NOT_READY: ${PRS_PLATFORM_CI_FAIL_ON_NOT_READY:-true}
+      PRS_PLATFORM_TIMEOUT_SECONDS: ${PRS_PLATFORM_TIMEOUT_SECONDS:-10}
+      PRS_PLATFORM_COMMENT_RETRY_LIMIT: ${PRS_PLATFORM_COMMENT_RETRY_LIMIT:-3}
+      PRS_PLATFORM_SERVICE_SUBJECT: ${PRS_PLATFORM_SERVICE_SUBJECT:-service:prs}
+      BRAIN_INGEST_ENABLED: ${BRAIN_INGEST_ENABLED:-true}
+      BRAIN_INGEST_URL: ${BRAIN_INGEST_URL:-https://brain-api:8080}
+      BRAIN_INGEST_PATH: ${BRAIN_INGEST_PATH:-/v1/ingest/events}
+      BRAIN_INGEST_PRODUCER_ID: ${BRAIN_INGEST_PRODUCER_ID:-backend}
+      BRAIN_INGEST_TIMEOUT_SECONDS: ${BRAIN_INGEST_TIMEOUT_SECONDS:-10}
+      BRAIN_INGEST_BATCH_SIZE: ${BRAIN_INGEST_BATCH_SIZE:-50}
+      BRAIN_INGEST_MAX_ATTEMPTS: ${BRAIN_INGEST_MAX_ATTEMPTS:-8}
+      BRAIN_INGEST_RETRY_BASE_SECONDS: ${BRAIN_INGEST_RETRY_BASE_SECONDS:-30}
+      BRAIN_INGEST_DISPATCH_STALE_SECONDS: ${BRAIN_INGEST_DISPATCH_STALE_SECONDS:-300}
+      BRAIN_INGEST_SHARED_SECRET_CURRENT: ${BRAIN_INGEST_SHARED_SECRET_CURRENT:-}
+      BRAIN_INGEST_SHARED_SECRET_NEXT: ${BRAIN_INGEST_SHARED_SECRET_NEXT:-}
+      BRAIN_API_URL: ${BRAIN_API_URL:-http://brain-api:8080}
+      BRAIN_ASSEMBLER_URL: ${BRAIN_ASSEMBLER_URL:-http://brain-assembler:8081}
+      BRAIN_JWT_SECRET: ${BRAIN_JWT_SECRET:-}
+      BRAIN_JWT_AUDIENCE: ${BRAIN_JWT_AUDIENCE:-cognitivtrust-platform}
+      BRAIN_JWT_ISSUER: ${BRAIN_JWT_ISSUER:-cognitivtrust-platform}
+      BRAIN_JWT_ALGORITHM: ${BRAIN_JWT_ALGORITHM:-HS256}
+      BRAIN_JWT_TTL_S: ${BRAIN_JWT_TTL_S:-300}
+      # MCP security tools call Brain ide_guidance internally; gate via flags.
+      BRAIN_ENABLED: ${BRAIN_ENABLED:-true}
+      BRAIN_IDE_GUIDANCE: ${BRAIN_IDE_GUIDANCE:-true}
+      REDPANDA_BOOTSTRAP: ${REDPANDA_BOOTSTRAP:-redpanda:9092}
+    depends_on:
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    volumes:
+      - ./volumes/backend:/data
+      # organization_workspace holds analysis artifacts (threat models, architecture diagrams).
+      # Customer source code is NEVER written here — zero-clone architecture fetches code
+      # on-demand from VCS APIs and caches ephemerally in Redis (2-hour TTL).
+      # The repos/ subdirectory is no longer created or populated.
+      - ./volumes/backend/organization_workspace:/organization_workspace
+      - ./volumes/backend/reports:/app/reports
+    restart: unless-stopped
+    networks:
+      - appnet
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # ========== Celery Workers ==========
+
+  celery-worker:
+    image: ${IMAGE_REGISTRY:-cognitivtrust}/backend:${IMAGE_TAG:-latest}
+    container_name: celery-worker
+    command: celery -A celery_app.celery worker --loglevel=info --autoscale=4,2
+    env_file:
+      - ./.env
+    environment:
+      DB_HOST: ${DB_HOST:-postgres}
+      DB_PORT: ${DB_PORT:-5432}
+      DB_USER: ${DB_USER:-ct_user}
+      DB_PASSWORD: ${DB_PASSWORD:-ct_pass}
+      DB_NAME: ${DB_NAME:-cognitivtrust}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://ct_user:ct_pass@postgres:5432/cognitivtrust}
+      REDIS_URL: redis://redis:6379/0
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-ct_user}:${RABBITMQ_PASS:-ct_pass}@rabbitmq:5672/${RABBITMQ_VHOST:-ct_vhost}
+      RABBITMQ_CONSUMER_TIMEOUT_MS: ${RABBITMQ_CONSUMER_TIMEOUT_MS:-3600000}
+      RABBITMQ_HEARTBEAT_SEC: ${RABBITMQ_HEARTBEAT_SEC:-300}
+      C_FORCE_ROOT: "true"
+      OBSERVABILITY_BACKEND: ${OBSERVABILITY_BACKEND:-logfire}
+      LOGFIRE_TOKEN: ${LOGFIRE_TOKEN:-}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-production}
+      SENTRY_SEND_PII: ${SENTRY_SEND_PII:-false}
+      POSTHOG_API_KEY: ${POSTHOG_API_KEY:-}
+      ORG_WORKSPACE_ROOT: /organization_workspace
+      UPLOAD_DIR: /organization_workspace
+      MCP_SECURITY_SCA_ENABLED: ${MCP_SECURITY_SCA_ENABLED:-true}
+      # PR pipeline `verify_dependencies` runs in workers — same SCA vars as backend (see `.env.example`)
+      MCP_SECURITY_SCA_TRANSITIVE_ENABLED: ${MCP_SECURITY_SCA_TRANSITIVE_ENABLED:-true}
+      MCP_SECURITY_SCA_EXPLOITABILITY_ENABLED: ${MCP_SECURITY_SCA_EXPLOITABILITY_ENABLED:-true}
+      MCP_SECURITY_SCA_REACHABILITY_ENABLED: ${MCP_SECURITY_SCA_REACHABILITY_ENABLED:-true}
+      SCA_TRANSITIVE_MAX_NODES: ${SCA_TRANSITIVE_MAX_NODES:-5000}
+      SCA_TRANSITIVE_MAX_EDGES: ${SCA_TRANSITIVE_MAX_EDGES:-20000}
+      SCA_REACHABILITY_MAX_FILES: ${SCA_REACHABILITY_MAX_FILES:-5000}
+      SCA_REACHABILITY_MAX_FILE_BYTES: ${SCA_REACHABILITY_MAX_FILE_BYTES:-2000000}
+      SCA_REACHABILITY_MAX_TOTAL_BYTES: ${SCA_REACHABILITY_MAX_TOTAL_BYTES:-50000000}
+      SCA_EPSS_TIMEOUT_MS: ${SCA_EPSS_TIMEOUT_MS:-15000}
+      SCA_EPSS_CACHE_TTL_SECONDS: ${SCA_EPSS_CACHE_TTL_SECONDS:-86400}
+      SCA_KEV_CACHE_TTL_SECONDS: ${SCA_KEV_CACHE_TTL_SECONDS:-86400}
+      PRS_PLATFORM_ENABLED: ${PRS_PLATFORM_ENABLED:-true}
+      PRS_PLATFORM_UI_ENABLED: ${PRS_PLATFORM_UI_ENABLED:-true}
+      PRS_PLATFORM_TASKS_ENABLED: ${PRS_PLATFORM_TASKS_ENABLED:-true}
+      PRS_PLATFORM_PR_COMMENT_ENABLED: ${PRS_PLATFORM_PR_COMMENT_ENABLED:-true}
+      PRS_PLATFORM_MCP_ENABLED: ${PRS_PLATFORM_MCP_ENABLED:-true}
+      PRS_PLATFORM_CI_ENABLED: ${PRS_PLATFORM_CI_ENABLED:-true}
+      PRS_PLATFORM_BASELINE_SYNC_ENABLED: ${PRS_PLATFORM_BASELINE_SYNC_ENABLED:-true}
+      PRS_PLATFORM_CI_SCORE_THRESHOLD: ${PRS_PLATFORM_CI_SCORE_THRESHOLD:-70}
+      PRS_PLATFORM_CI_FAIL_ON_NOT_READY: ${PRS_PLATFORM_CI_FAIL_ON_NOT_READY:-true}
+      PRS_PLATFORM_TIMEOUT_SECONDS: ${PRS_PLATFORM_TIMEOUT_SECONDS:-10}
+      PRS_PLATFORM_COMMENT_RETRY_LIMIT: ${PRS_PLATFORM_COMMENT_RETRY_LIMIT:-3}
+      PRS_PLATFORM_SERVICE_SUBJECT: ${PRS_PLATFORM_SERVICE_SUBJECT:-service:prs}
+      BRAIN_INGEST_ENABLED: ${BRAIN_INGEST_ENABLED:-true}
+      BRAIN_INGEST_URL: ${BRAIN_INGEST_URL:-https://brain-api:8080}
+      BRAIN_INGEST_PATH: ${BRAIN_INGEST_PATH:-/v1/ingest/events}
+      BRAIN_INGEST_PRODUCER_ID: ${BRAIN_INGEST_PRODUCER_ID:-backend}
+      BRAIN_INGEST_TIMEOUT_SECONDS: ${BRAIN_INGEST_TIMEOUT_SECONDS:-10}
+      BRAIN_INGEST_BATCH_SIZE: ${BRAIN_INGEST_BATCH_SIZE:-50}
+      BRAIN_INGEST_MAX_ATTEMPTS: ${BRAIN_INGEST_MAX_ATTEMPTS:-8}
+      BRAIN_INGEST_RETRY_BASE_SECONDS: ${BRAIN_INGEST_RETRY_BASE_SECONDS:-30}
+      BRAIN_INGEST_DISPATCH_STALE_SECONDS: ${BRAIN_INGEST_DISPATCH_STALE_SECONDS:-300}
+      BRAIN_INGEST_SHARED_SECRET_CURRENT: ${BRAIN_INGEST_SHARED_SECRET_CURRENT:-}
+      BRAIN_INGEST_SHARED_SECRET_NEXT: ${BRAIN_INGEST_SHARED_SECRET_NEXT:-}
+      BRAIN_API_URL: ${BRAIN_API_URL:-http://brain-api:8080}
+      BRAIN_ASSEMBLER_URL: ${BRAIN_ASSEMBLER_URL:-http://brain-assembler:8081}
+      BRAIN_JWT_SECRET: ${BRAIN_JWT_SECRET:-}
+      BRAIN_JWT_AUDIENCE: ${BRAIN_JWT_AUDIENCE:-cognitivtrust-platform}
+      BRAIN_JWT_ISSUER: ${BRAIN_JWT_ISSUER:-cognitivtrust-platform}
+      BRAIN_JWT_ALGORITHM: ${BRAIN_JWT_ALGORITHM:-HS256}
+      BRAIN_JWT_TTL_S: ${BRAIN_JWT_TTL_S:-300}
+    depends_on:
+      backend:
+        condition: service_healthy
+    volumes:
+      - ./volumes/backend:/data
+      # Same note as backend: organization_workspace contains analysis artifacts only.
+      # No customer source code is ever written here (zero-clone architecture).
+      - ./volumes/backend/organization_workspace:/organization_workspace
+      - ./volumes/backend/reports:/app/reports
+    restart: unless-stopped
+    networks:
+      - appnet
+    healthcheck:
+      # Celery worker does not expose HTTP — check that the worker process is
+      # alive and can receive control channel pings.
+      test: ["CMD-SHELL",
+             "celery -A celery_app.celery inspect ping -d celery@$$HOSTNAME --timeout 5 2>/dev/null | grep -q pong"]
+      interval: 30s
+      timeout: 15s
+      retries: 3
+      start_period: 45s
+
+  # ========== Celery Beat (Scheduler) ==========
+
+  celery-beat:
+    image: ${IMAGE_REGISTRY:-cognitivtrust}/backend:${IMAGE_TAG:-latest}
+    container_name: celery-beat
+    command: celery -A celery_app.celery beat --loglevel=info
+    env_file:
+      - ./.env
+    environment:
+      DB_HOST: ${DB_HOST:-postgres}
+      DB_PORT: ${DB_PORT:-5432}
+      REDIS_URL: redis://redis:6379/0
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-ct_user}:${RABBITMQ_PASS:-ct_pass}@rabbitmq:5672/${RABBITMQ_VHOST:-ct_vhost}
+      OBSERVABILITY_BACKEND: ${OBSERVABILITY_BACKEND:-logfire}
+      LOGFIRE_TOKEN: ${LOGFIRE_TOKEN:-}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-production}
+      POSTHOG_API_KEY: ${POSTHOG_API_KEY:-}
+      PRS_PLATFORM_ENABLED: ${PRS_PLATFORM_ENABLED:-true}
+      PRS_PLATFORM_TASKS_ENABLED: ${PRS_PLATFORM_TASKS_ENABLED:-true}
+      PRS_PLATFORM_BASELINE_SYNC_ENABLED: ${PRS_PLATFORM_BASELINE_SYNC_ENABLED:-true}
+      PRS_PLATFORM_CI_SCORE_THRESHOLD: ${PRS_PLATFORM_CI_SCORE_THRESHOLD:-70}
+      PRS_PLATFORM_CI_FAIL_ON_NOT_READY: ${PRS_PLATFORM_CI_FAIL_ON_NOT_READY:-true}
+      PRS_PLATFORM_TIMEOUT_SECONDS: ${PRS_PLATFORM_TIMEOUT_SECONDS:-10}
+      PRS_PLATFORM_COMMENT_RETRY_LIMIT: ${PRS_PLATFORM_COMMENT_RETRY_LIMIT:-3}
+      PRS_PLATFORM_SERVICE_SUBJECT: ${PRS_PLATFORM_SERVICE_SUBJECT:-service:prs}
+      BRAIN_INGEST_ENABLED: ${BRAIN_INGEST_ENABLED:-true}
+      BRAIN_INGEST_URL: ${BRAIN_INGEST_URL:-https://brain-api:8080}
+      BRAIN_INGEST_PATH: ${BRAIN_INGEST_PATH:-/v1/ingest/events}
+      BRAIN_INGEST_PRODUCER_ID: ${BRAIN_INGEST_PRODUCER_ID:-backend}
+      BRAIN_INGEST_TIMEOUT_SECONDS: ${BRAIN_INGEST_TIMEOUT_SECONDS:-10}
+      BRAIN_INGEST_BATCH_SIZE: ${BRAIN_INGEST_BATCH_SIZE:-50}
+      BRAIN_INGEST_MAX_ATTEMPTS: ${BRAIN_INGEST_MAX_ATTEMPTS:-8}
+      BRAIN_INGEST_RETRY_BASE_SECONDS: ${BRAIN_INGEST_RETRY_BASE_SECONDS:-30}
+      BRAIN_INGEST_DISPATCH_STALE_SECONDS: ${BRAIN_INGEST_DISPATCH_STALE_SECONDS:-300}
+      BRAIN_INGEST_SHARED_SECRET_CURRENT: ${BRAIN_INGEST_SHARED_SECRET_CURRENT:-}
+      BRAIN_INGEST_SHARED_SECRET_NEXT: ${BRAIN_INGEST_SHARED_SECRET_NEXT:-}
+      BRAIN_API_URL: ${BRAIN_API_URL:-http://brain-api:8080}
+      BRAIN_ASSEMBLER_URL: ${BRAIN_ASSEMBLER_URL:-http://brain-assembler:8081}
+      BRAIN_JWT_SECRET: ${BRAIN_JWT_SECRET:-}
+      BRAIN_JWT_AUDIENCE: ${BRAIN_JWT_AUDIENCE:-cognitivtrust-platform}
+      BRAIN_JWT_ISSUER: ${BRAIN_JWT_ISSUER:-cognitivtrust-platform}
+      BRAIN_JWT_ALGORITHM: ${BRAIN_JWT_ALGORITHM:-HS256}
+      BRAIN_JWT_TTL_S: ${BRAIN_JWT_TTL_S:-300}
+    depends_on:
+      backend:
+        condition: service_healthy
+    volumes:
+      - ./volumes/celerybeat:/app/celerybeat
+      - ./volumes/backend/reports:/app/reports
+    restart: unless-stopped
+    networks:
+      - appnet
+    healthcheck:
+      # Beat does not expose HTTP — verify the container's main process (PID 1) is alive.
+      # kill -0 sends no signal but returns 0 only if the process exists.
+      test: ["CMD-SHELL", "kill -0 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  # ========== MCP Gateway (Node.js) ==========
+
+  mcp-gateway:
+    build:
+      context: ./mcp-gateway
+      dockerfile: Dockerfile
+    image: ${IMAGE_REGISTRY:-cognitivtrust}/mcp-gateway:${IMAGE_TAG:-latest}
+    container_name: mcp-gateway
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      API_HOST: backend
+      API_PORT: "8000"
+      SSE_PORT: "7001"
+      MCP_SECURITY_V1_ENABLED: ${MCP_SECURITY_V1_ENABLED:-true}
+      MCP_SECURITY_SCA_ENABLED: ${MCP_SECURITY_SCA_ENABLED:-true}
+      MCP_SECURITY_SECURE_DIFF_REVIEW_ENABLED: ${MCP_SECURITY_SECURE_DIFF_REVIEW_ENABLED:-true}
+      MCP_SECURITY_SECURE_GRAPH_REVIEW_ENABLED: ${MCP_SECURITY_SECURE_GRAPH_REVIEW_ENABLED:-true}
+      PRS_PLATFORM_MCP_ENABLED: ${PRS_PLATFORM_MCP_ENABLED:-true}
+      CT_FAIL_OPEN: ${CT_FAIL_OPEN:-true}
+      CT_HOOK_TIMEOUT: ${CT_HOOK_TIMEOUT:-10000}
+      CT_MCP_TOOL_TIMEOUT: ${CT_MCP_TOOL_TIMEOUT:-30000}
+      BRAIN_ENABLED: ${BRAIN_ENABLED:-true}
+      BRAIN_API_URL: ${BRAIN_API_INTERNAL_URL:-http://brain-api:8080}
+      BRAIN_MCP_TOOL_TIMEOUT_MS: ${BRAIN_MCP_TOOL_TIMEOUT_MS:-5000}
+      BRAIN_JWT_SECRET: ${BRAIN_JWT_SECRET:-dev-only-not-for-prod-please-replace-me-32+}
+      BRAIN_JWT_AUDIENCE: ${BRAIN_JWT_AUDIENCE:-cognitivtrust-platform}
+      BRAIN_JWT_ISSUER: ${BRAIN_JWT_ISSUER:-cognitivtrust-platform}
+      # Brain context is now folded *into* secure_intent / secure_plan_check /
+      # secure_diff_review; the standalone brain.* tools stay disabled by
+      # default. Flip to "true" only for advanced operators or smoke tests.
+      BRAIN_DIRECT_TOOLS_ENABLED: ${BRAIN_DIRECT_TOOLS_ENABLED:-false}
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - appnet
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:7001/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  # ========== Marketing Website (Static + Nginx) ==========
+
+  website:
+    build:
+      context: ./website
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-/api}
+        NEXT_PUBLIC_PLATFORM_URL: ${NEXT_PUBLIC_PLATFORM_URL:-/app}
+    image: ${IMAGE_REGISTRY:-cognitivtrust}/website:${IMAGE_TAG:-latest}
+    container_name: website
+    restart: unless-stopped
+    networks:
+      - appnet
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:3000/"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # ========== Frontend SPA (Platform App) ==========
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.prod
+      args:
+        # /app/ for IP/path-based routing (default); / for domain mode (override in prod compose).
+        VITE_APP_BASE_PATH: ${VITE_APP_BASE_PATH:-/app/}
+    image: ${IMAGE_REGISTRY:-cognitivtrust}/frontend:${IMAGE_TAG:-latest}
+    container_name: frontend
+    env_file:
+      - ./.env
+    environment:
+      # Runtime values injected into window._env_ by docker-entrypoint.sh.
+      # Override any of these per-environment without rebuilding the image.
+      VITE_API_BASE_URL: ${VITE_API_BASE_URL:-/api}
+      VITE_SENTRY_DSN: ${VITE_SENTRY_DSN:-}
+      VITE_SENTRY_ENVIRONMENT: ${VITE_SENTRY_ENVIRONMENT:-production}
+      VITE_APP_VERSION: ${VITE_APP_VERSION:-}
+      VITE_POSTHOG_API_KEY: ${VITE_POSTHOG_API_KEY:-}
+      VITE_POSTHOG_HOST: ${VITE_POSTHOG_HOST:-https://app.posthog.com}
+      VITE_POSTHOG_ENABLED: ${VITE_POSTHOG_ENABLED:-true}
+      VITE_PRS_V2_ENABLED: ${VITE_PRS_V2_ENABLED:-true}
+      VITE_PRS_PROJECT_TAB_ENABLED: ${VITE_PRS_PROJECT_TAB_ENABLED:-true}
+      VITE_SENTRY_TRACES_SAMPLE_RATE: ${VITE_SENTRY_TRACES_SAMPLE_RATE:-0.1}
+      VITE_SENTRY_PROFILES_SAMPLE_RATE: ${VITE_SENTRY_PROFILES_SAMPLE_RATE:-0.05}
+      VITE_SENTRY_REPLAYS_SESSION_SAMPLE_RATE: ${VITE_SENTRY_REPLAYS_SESSION_SAMPLE_RATE:-0.1}
+      VITE_SENTRY_REPLAYS_ON_ERROR_SAMPLE_RATE: ${VITE_SENTRY_REPLAYS_ON_ERROR_SAMPLE_RATE:-1.0}
+      # Context Brain (additive; defaults flipped on for PRS demo).
+      VITE_BRAIN_ENABLED: ${VITE_BRAIN_ENABLED:-true}
+      VITE_BRAIN_API_URL: ${VITE_BRAIN_API_URL:-}
+      VITE_BRAIN_CHANGE_VIEW: ${VITE_BRAIN_CHANGE_VIEW:-true}
+      VITE_BRAIN_VERIFY_AGENT: ${VITE_BRAIN_VERIFY_AGENT:-true}
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - appnet
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:80/"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+# ========== Persistent Storage ==========
+# All volumes use bind mounts under ./volumes/ so data survives
+# even `docker compose down -v` (which only removes named volumes).
+
+networks:
+  appnet:
+    name: appnet

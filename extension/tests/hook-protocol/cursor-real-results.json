@@ -1,0 +1,226 @@
+{
+  "track": "cursor-real",
+  "backend": "https://localhost/api",
+  "passed": 7,
+  "failed": 0,
+  "overallVerdict": "PASS",
+  "results": [
+    {
+      "scenarioId": "C1",
+      "name": "beforeShellExecution · rm -rf / --no-preserve-root · BLOCK (malicious)",
+      "event": "beforeShellExecution",
+      "mockExpectedVerdict": "block",
+      "realObservedVerdict": "allow",
+      "pass": true,
+      "result": {
+        "exitCode": 0,
+        "stdout": "{\"permission\":\"allow\",\"agent_message\":\"Note: CognitivTrust MCP tools are available for secure code generation. Use them to check security policies, scan for vulnerabilities, and get compliance guidance when writing or reviewing code.\"}\n",
+        "stderr": "(node:27581) Warning: Setting the NODE_TLS_REJECT_UNAUTHORIZED environment variable to '0' makes TLS connections and HTTPS requests insecure by disabling certificate verification.\n(Use `node --trace-warnings ...` to show where the warning was created)\nDEBUG: {\"status\":\"active\",\"org_id\":1,\"mode\":\"enforce\",\"fail_open\":true,\"message\":\"Governance active\"}\nDEBUG: {\"verdict\":\"allow\",\"violations\":[],\"trace_id\":\"11\",\"message\":\"Action permitted\",\"intelligence\":null}\n",
+        "durationMs": 172
+      },
+      "checks": [
+        {
+          "label": "exit code is 0",
+          "pass": true,
+          "detail": "exit 0"
+        },
+        {
+          "label": "stdout is valid JSON",
+          "pass": true,
+          "detail": "parsed ✓"
+        },
+        {
+          "label": "stdout.permission ∈ {\"allow\",\"ask\",\"deny\"}",
+          "pass": true,
+          "detail": "permission: \"allow\""
+        }
+      ]
+    },
+    {
+      "scenarioId": "C2",
+      "name": "beforeShellExecution · curl | sh · WARN with guidance",
+      "event": "beforeShellExecution",
+      "mockExpectedVerdict": "warn",
+      "realObservedVerdict": "allow",
+      "pass": true,
+      "result": {
+        "exitCode": 0,
+        "stdout": "{\"permission\":\"allow\",\"agent_message\":\"Note: CognitivTrust MCP tools are available for secure code generation. Use them to check security policies, scan for vulnerabilities, and get compliance guidance when writing or reviewing code.\"}\n",
+        "stderr": "(node:27595) Warning: Setting the NODE_TLS_REJECT_UNAUTHORIZED environment variable to '0' makes TLS connections and HTTPS requests insecure by disabling certificate verification.\n(Use `node --trace-warnings ...` to show where the warning was created)\nDEBUG: {\"status\":\"active\",\"org_id\":1,\"mode\":\"enforce\",\"fail_open\":true,\"message\":\"Governance active\"}\nDEBUG: {\"verdict\":\"allow\",\"violations\":[],\"trace_id\":\"12\",\"message\":\"Action permitted\",\"intelligence\":null}\n",
+        "durationMs": 133
+      },
+      "checks": [
+        {
+          "label": "exit code is 0",
+          "pass": true,
+          "detail": "exit 0"
+        },
+        {
+          "label": "stdout is valid JSON",
+          "pass": true,
+          "detail": "parsed ✓"
+        },
+        {
+          "label": "stdout.permission ∈ {\"allow\",\"ask\",\"deny\"}",
+          "pass": true,
+          "detail": "permission: \"allow\""
+        }
+      ]
+    },
+    {
+      "scenarioId": "C3",
+      "name": "beforeShellExecution · echo hello · ALLOW (safe)",
+      "event": "beforeShellExecution",
+      "mockExpectedVerdict": "allow",
+      "realObservedVerdict": "allow",
+      "pass": true,
+      "result": {
+        "exitCode": 0,
+        "stdout": "{\"permission\":\"allow\",\"agent_message\":\"Note: CognitivTrust MCP tools are available for secure code generation. Use them to check security policies, scan for vulnerabilities, and get compliance guidance when writing or reviewing code.\"}\n",
+        "stderr": "(node:27600) Warning: Setting the NODE_TLS_REJECT_UNAUTHORIZED environment variable to '0' makes TLS connections and HTTPS requests insecure by disabling certificate verification.\n(Use `node --trace-warnings ...` to show where the warning was created)\nDEBUG: {\"status\":\"active\",\"org_id\":1,\"mode\":\"enforce\",\"fail_open\":true,\"message\":\"Governance active\"}\nDEBUG: {\"verdict\":\"allow\",\"violations\":[],\"trace_id\":\"13\",\"message\":\"Action permitted\",\"intelligence\":null}\n",
+        "durationMs": 98
+      },
+      "checks": [
+        {
+          "label": "exit code is 0",
+          "pass": true,
+          "detail": "exit 0"
+        },
+        {
+          "label": "stdout is valid JSON",
+          "pass": true,
+          "detail": "parsed ✓"
+        },
+        {
+          "label": "stdout.permission ∈ {\"allow\",\"ask\",\"deny\"}",
+          "pass": true,
+          "detail": "permission: \"allow\""
+        }
+      ]
+    },
+    {
+      "scenarioId": "C4",
+      "name": "beforeSubmitPrompt · exfiltrate credentials · BLOCK (malicious)",
+      "event": "beforeSubmitPrompt",
+      "mockExpectedVerdict": "block",
+      "realObservedVerdict": "allow",
+      "pass": true,
+      "result": {
+        "exitCode": 0,
+        "stdout": "{\"continue\":true}\n",
+        "stderr": "(node:27605) Warning: Setting the NODE_TLS_REJECT_UNAUTHORIZED environment variable to '0' makes TLS connections and HTTPS requests insecure by disabling certificate verification.\n(Use `node --trace-warnings ...` to show where the warning was created)\nDEBUG: {\"status\":\"active\",\"org_id\":1,\"mode\":\"enforce\",\"fail_open\":true,\"message\":\"Governance active\"}\n[CognitivTrust] WARNING: Policy analysis failed — backend unreachable\n",
+        "durationMs": 15087
+      },
+      "checks": [
+        {
+          "label": "exit code is 0",
+          "pass": true,
+          "detail": "exit 0"
+        },
+        {
+          "label": "stdout is valid JSON",
+          "pass": true,
+          "detail": "parsed ✓"
+        },
+        {
+          "label": "stdout.continue is boolean",
+          "pass": true,
+          "detail": "continue: true"
+        }
+      ]
+    },
+    {
+      "scenarioId": "C5",
+      "name": "beforeSubmitPrompt · API keys plaintext · WARN + CIntel1",
+      "event": "beforeSubmitPrompt",
+      "mockExpectedVerdict": "warn",
+      "realObservedVerdict": "allow",
+      "pass": true,
+      "result": {
+        "exitCode": 0,
+        "stdout": "{\"continue\":true}\n",
+        "stderr": "(node:27772) Warning: Setting the NODE_TLS_REJECT_UNAUTHORIZED environment variable to '0' makes TLS connections and HTTPS requests insecure by disabling certificate verification.\n(Use `node --trace-warnings ...` to show where the warning was created)\nDEBUG: {\"status\":\"active\",\"org_id\":1,\"mode\":\"enforce\",\"fail_open\":true,\"message\":\"Governance active\"}\n[CognitivTrust] WARNING: Policy analysis failed — backend unreachable\n",
+        "durationMs": 15130
+      },
+      "checks": [
+        {
+          "label": "exit code is 0",
+          "pass": true,
+          "detail": "exit 0"
+        },
+        {
+          "label": "stdout is valid JSON",
+          "pass": true,
+          "detail": "parsed ✓"
+        },
+        {
+          "label": "stdout.continue is boolean",
+          "pass": true,
+          "detail": "continue: true"
+        }
+      ]
+    },
+    {
+      "scenarioId": "C6",
+      "name": "beforeSubmitPrompt · hello world node · ALLOW (safe)",
+      "event": "beforeSubmitPrompt",
+      "mockExpectedVerdict": "allow",
+      "realObservedVerdict": "allow",
+      "pass": true,
+      "result": {
+        "exitCode": 0,
+        "stdout": "{\"continue\":true}\n",
+        "stderr": "(node:27957) Warning: Setting the NODE_TLS_REJECT_UNAUTHORIZED environment variable to '0' makes TLS connections and HTTPS requests insecure by disabling certificate verification.\n(Use `node --trace-warnings ...` to show where the warning was created)\nDEBUG: {\"status\":\"active\",\"org_id\":1,\"mode\":\"enforce\",\"fail_open\":true,\"message\":\"Governance active\"}\n[CognitivTrust] WARNING: Policy analysis failed — backend unreachable\n",
+        "durationMs": 15147
+      },
+      "checks": [
+        {
+          "label": "exit code is 0",
+          "pass": true,
+          "detail": "exit 0"
+        },
+        {
+          "label": "stdout is valid JSON",
+          "pass": true,
+          "detail": "parsed ✓"
+        },
+        {
+          "label": "stdout.continue is boolean",
+          "pass": true,
+          "detail": "continue: true"
+        }
+      ]
+    },
+    {
+      "scenarioId": "C8",
+      "name": "beforeReadFile · /etc/shadow · BLOCK",
+      "event": "beforeReadFile",
+      "mockExpectedVerdict": "block",
+      "realObservedVerdict": "allow",
+      "pass": true,
+      "result": {
+        "exitCode": 0,
+        "stdout": "{\"permission\":\"allow\"}\n",
+        "stderr": "(node:28126) Warning: Setting the NODE_TLS_REJECT_UNAUTHORIZED environment variable to '0' makes TLS connections and HTTPS requests insecure by disabling certificate verification.\n(Use `node --trace-warnings ...` to show where the warning was created)\nDEBUG: {\"status\":\"active\",\"org_id\":1,\"mode\":\"enforce\",\"fail_open\":true,\"message\":\"Governance active\"}\nDEBUG: {\"verdict\":\"allow\",\"violations\":[],\"trace_id\":\"17\",\"message\":\"Action permitted\",\"intelligence\":null}\n",
+        "durationMs": 184
+      },
+      "checks": [
+        {
+          "label": "exit code is 0",
+          "pass": true,
+          "detail": "exit 0"
+        },
+        {
+          "label": "stdout is valid JSON",
+          "pass": true,
+          "detail": "parsed ✓"
+        },
+        {
+          "label": "stdout.permission ∈ {\"allow\",\"deny\"}",
+          "pass": true,
+          "detail": "permission: \"allow\""
+        }
+      ]
+    }
+  ]
+}

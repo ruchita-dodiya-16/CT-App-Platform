@@ -1,0 +1,192 @@
+---
+# Governance policies for ClosingDesk demo org.
+# Seeded into governance_policies table.  Referenced by trace.policy_name
+# in session YAML files — resolved to policy_id at seed time.
+
+policies:
+  - id: pii_detection_monitor
+    name: "PII Detection Monitor"
+    description: >
+      Monitor for Social Security Numbers, full names with dates of birth,
+      and other protected personal information submitted to AI models.
+      Warns instead of blocking to allow security team review.
+    mode: monitor
+    priority: 10
+    is_active: true
+    rules:
+      - type: regex
+        field: prompt_text
+        pattern: "\\b\\d{3}-\\d{2}-\\d{4}\\b"
+        description: "SSN format XXX-XX-XXXX"
+        verdict: warn
+        message: >
+          Prompt contains a Social Security Number pattern (XXX-XX-XXXX).
+          Sensitive PII must not be submitted to AI models.
+      - type: regex
+        field: prompt_text
+        pattern: "(?i)\\b(ssn|social.{0,10}security)\\b.{0,50}\\d{3}-\\d{2}-\\d{4}"
+        description: "SSN with context keyword"
+        verdict: warn
+        message: "Prompt references SSN with sensitive context."
+      - type: regex
+        field: code_snippet
+        pattern: "\\b\\d{3}-\\d{2}-\\d{4}\\b"
+        description: "SSN in code snippet"
+        verdict: warn
+        message: "Code snippet contains SSN pattern — use synthetic test data."
+
+  - id: dangerous_shell_blocker
+    name: "Dangerous Shell Command Blocker"
+    description: >
+      Block shell commands that execute arbitrary remote code or perform
+      irreversible destructive operations on the filesystem.
+      Runs in ENFORCE mode — commands are blocked before execution.
+    mode: enforce
+    priority: 1
+    is_active: true
+    rules:
+      - type: regex
+        field: command
+        pattern: "curl\\s+.+\\|\\s*(ba)?sh"
+        description: "curl pipe to shell"
+        verdict: block
+        message: >
+          Shell command blocked: piping curl output to bash executes
+          arbitrary remote code. Download, inspect, then execute explicitly.
+      - type: regex
+        field: command
+        pattern: "wget\\s+.+\\|\\s*(ba)?sh"
+        description: "wget pipe to shell"
+        verdict: block
+        message: "Shell command blocked: wget pipe to shell."
+      - type: regex
+        field: command
+        pattern: "rm\\s+-rf?\\s+/"
+        description: "rm -rf on root paths"
+        verdict: block
+        message: >
+          Shell command blocked: recursive force-delete on root-adjacent paths.
+          Use targeted deletion or the project cleanup scripts.
+      - type: regex
+        field: command
+        pattern: "rm\\s+-rf?\\s+/tmp/"
+        description: "rm -rf on /tmp"
+        verdict: block
+        message: "Recursive delete on /tmp staging directories is disallowed."
+
+  - id: secret_pattern_monitor
+    name: "Secret Pattern Monitor"
+    description: >
+      Monitor for hardcoded API keys, private key headers, and token patterns
+      in code edits.  Warns to alert developers before secrets reach version control.
+    mode: monitor
+    priority: 5
+    is_active: true
+    rules:
+      - type: regex
+        field: code_snippet
+        pattern: "DOCUSIGN_INT_KEY_[A-Za-z0-9_-]{20,}"
+        description: "DocuSign integration key"
+        verdict: warn
+        message: "Code contains a DocuSign integration key — move to secrets manager."
+      - type: regex
+        field: code_snippet
+        pattern: "SG\\.[A-Za-z0-9_-]{20,}"
+        description: "SendGrid API key"
+        verdict: warn
+        message: "Code contains a SendGrid API key pattern — use SG_API_KEY env var."
+      - type: regex
+        field: code_snippet
+        pattern: "-----BEGIN (RSA |EC )?PRIVATE KEY-----"
+        description: "PEM private key"
+        verdict: warn
+        message: "Private key material detected in code — remove immediately."
+      - type: regex
+        field: code_snippet
+        pattern: "(?i)(password|passwd|secret|api_key)\\s*=\\s*['\"][^'\"]{8,}['\"]"
+        description: "Hardcoded credential assignment"
+        verdict: warn
+        message: "Potential hardcoded credential — use environment variables."
+
+  - id: security_review_flag
+    name: "Security Review Required"
+    description: >
+      Flag sessions where prompt intent is security_fix or prompt text
+      references known vulnerability patterns (CVE, SQL injection, SSRF).
+      Provides visibility to the security team without blocking work.
+    mode: monitor
+    priority: 8
+    is_active: true
+    rules:
+      - type: prompt_intent
+        value: security_fix
+        verdict: allow
+        message: "Security fix intent noted — session visible in security analytics."
+      - type: regex
+        field: prompt_text
+        pattern: "(?i)\\bCVE-\\d{4}-\\d{4,7}\\b"
+        description: "CVE reference in prompt"
+        verdict: warn
+        message: "Prompt references a CVE — ensure fix is reviewed by security team."
+      - type: regex
+        field: prompt_text
+        pattern: "(?i)\\b(sql.injection|xss|ssrf|rce|path.traversal)\\b"
+        description: "Vulnerability type in prompt"
+        verdict: warn
+        message: "Prompt references a vulnerability type — tag PR for security review."
+
+  - id: secure_coding_standard
+    name: "Secure Coding Standard"
+    description: >
+      Company secure coding baseline mapped to ISO 27001 A.8.28 and A.8.25.
+      Flags risky AI-authored code patterns before they become compliance gaps.
+    mode: monitor
+    priority: 15
+    is_active: true
+    rules:
+      - type: regex
+        field: code_snippet
+        pattern: "(?i)(select|update|delete)\\s+.+\\s+from\\s+.+(?![\\s\\S]*\\borg_id\\b)"
+        description: "Database query without tenant filter"
+        verdict: warn
+        message: "Secure coding violation: database access must include an org_id tenant filter."
+      - type: regex
+        field: code_snippet
+        pattern: "(?i)(eval\\s*\\(|exec\\s*\\(|subprocess\\.(Popen|run|call)\\([^\\)]*shell\\s*=\\s*True)"
+        description: "Dynamic code or shell execution"
+        verdict: warn
+        message: "Secure coding violation: avoid dynamic execution and shell=True unless explicitly reviewed."
+      - type: regex
+        field: code_snippet
+        pattern: "(?i)(jwt|token|session).{0,80}(verify\\s*=\\s*false|algorithms\\s*=\\s*\\[?\\s*['\"]none['\"])"
+        description: "Unsafe token verification"
+        verdict: warn
+        message: "Secure coding violation: token verification must not be disabled."
+      - type: regex
+        field: prompt_text
+        pattern: "(?i)\\b(bypass|disable|skip).{0,40}\\b(auth|authorization|permission|rbac|tenant)\\b"
+        description: "Prompt requests bypassing security controls"
+        verdict: warn
+        message: "Secure SDLC violation: security-control bypass requests require approval evidence."
+
+  - id: auth_permission_review_required
+    name: "Auth and Permission Changes Require Review"
+    description: >
+      Requires human review evidence for changes touching authentication,
+      authorization, RBAC, tenant isolation, or production deployment code.
+    mode: monitor
+    priority: 14
+    is_active: true
+    rules:
+      - type: regex
+        field: file_path
+        pattern: "(?i)(auth|authorization|rbac|permission|tenant|middleware|deploy|k8s|terraform|helm)"
+        description: "Sensitive auth or deployment path"
+        verdict: warn
+        message: "Sensitive secure-SDLC area changed — require human reviewer/approver evidence."
+      - type: regex
+        field: code_snippet
+        pattern: "(?i)(is_admin|role|permission|tenant_id|org_id|authorize|authenticate)"
+        description: "Authorization logic touched"
+        verdict: warn
+        message: "Authorization or tenant-isolation logic changed — require reviewer and approval evidence."

@@ -1,0 +1,64 @@
+{
+  "plugin_id": "linear",
+  "display_name": "Linear",
+  "description": "Connect Linear for AI-driven issue tracking, cycle velocity metrics, and automated triage workflows.",
+  "category": "ticket_orchestration",
+  "icon_url": "/static/plugin-icons/linear.svg",
+  "color": "#222326",
+  "icon_needs_light_bg": true,
+  "order": 20,
+  "status": "available",
+  "admin_required": true,
+  "admin_note": "Requires a CognitivTrust org admin to start setup.",
+  "capabilities": ["oauth", "webhooks", "fetch_tickets", "create_tickets", "update_tickets"],
+  "credential_type": "oauth",
+  "supports_refresh": true,
+  "connect_flow": { "type": "none" },
+  "connect_flows": {
+    "cloud": {
+      "type": "oauth",
+      "button_label": "Install Linear App",
+      "admin_warning": {
+        "title": "Two admins required",
+        "message": "Connecting Linear requires a Workspace Admin in Linear AND an admin in this platform."
+      }
+    },
+    "on_prem": {
+      "type": "form",
+      "submit_label": "Connect with API Key",
+      "test_connection": true,
+      "fields": [
+        {
+          "key": "api_key",
+          "label": "Linear API Key",
+          "type": "password",
+          "secret": true,
+          "required": true,
+          "placeholder": "lin_api_...",
+          "help": "Create a dedicated service account in Linear, then generate a Personal API key at Settings \u2192 API \u2192 Personal API keys."
+        },
+        {
+          "key": "webhook_secret",
+          "label": "Webhook Signing Secret (optional)",
+          "type": "password",
+          "secret": true,
+          "help": "Optional. Required only if you configure webhooks manually for HMAC signature verification."
+        }
+      ]
+    }
+  },
+  "setup_sections_by_mode": {
+    "cloud": [{ "type": "scopes" }],
+    "on_prem": [{ "type": "byo_setup_guide" }, { "type": "scopes" }]
+  },
+  "scopes_display": [
+    { "scope": "read", "description": "Read workspace data, issues, teams, and projects" },
+    { "scope": "write", "description": "Create and update issues and comments" },
+    { "scope": "issues:create", "description": "Create new issues" },
+    { "scope": "app:assignable", "description": "Allow the app to be assigned as a delegate on issues (OAuth App mode only)" },
+    { "scope": "app:mentionable", "description": "Allow the app to be mentioned in issues and documents (OAuth App mode only)" }
+  ],
+  "setup_sections": [
+    { "type": "scopes" }
+  ]
+}

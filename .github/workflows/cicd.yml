@@ -1,0 +1,1085 @@
+name: CI/CD Pipeline
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Environment → Branch → Domain mapping:
+#
+#   PRODUCTION  (main-v2)          → app.cognitivtrust.com
+#                                     api.cognitivtrust.com
+#                                     mcp.cognitivtrust.com
+#
+#   DEMO        (develop-v2)       → dev-app.cognitivtrust.com
+#                                     dev-api.cognitivtrust.com
+#                                     dev-mcp.cognitivtrust.com
+#
+#   LOCAL-DEV   (local-develop-v2)          → <PUBLIC_IP>
+#
+# Trigger matrix:
+#   push → any branch  → tests + build + env-var check ALWAYS run on every push
+#   push → deploy branch, version line bumped in deploy/DEPLOY_VERSION:
+#     LOCAL_DEV_VERSION  changed on local-develop-v2  →  deploys LOCAL-DEV
+#     DEMO_VERSION       changed on develop-v2         →  deploys DEMO
+#     PRODUCTION_VERSION changed on main-v2            →  deploys PRODUCTION
+#   push (no matching version line changed) → tests + build only, NO deploy
+#   pull_request → main-v2/develop-v2 → test only (no build, no deploy)
+#   workflow_dispatch → full pipeline, always deploys the branch's environment
+#
+# BATCH DEPLOYMENT GATE — deploy/DEPLOY_VERSION (per-environment versions):
+#   Each environment has its own version line. Bumping one line only triggers
+#   that environment's deploy job. Other environments are unaffected — even
+#   across merges (sync-back merges never re-deploy because the version line
+#   the receiving branch watches wasn't changed in the incoming merge commit).
+#
+#   LOCAL_DEV_VERSION  → fast iteration loop, bump freely
+#   DEMO_VERSION       → bump when a batch is ready for stakeholder review
+#   PRODUCTION_VERSION → bump only after DEMO sign-off
+#
+#   See deploy/DEPLOY_VERSION for the full runbook.
+#
+# Backend tests run via the pre-push git hook (.githooks/pre-push), not in CI.
+# Install once per machine:  sh scripts/install-hooks.sh
+#
+# Deploy flow:
+#   1. FE + MCP tests + Docker build run in parallel (build does NOT wait for tests)
+#   2. Deploy waits for BOTH docker-build AND both test jobs to pass
+#   3. Images are pulled from GHCR (pre-built) — no rebuilding on the VM
+#   4. .env file is fully written from GitHub environment secrets/variables,
+#      uploaded via SCP, then deleted from the runner immediately
+#   5. VITE_APP_BASE_PATH baked at build time per environment:
+#        domain mode  (PRODUCTION / DEMO): /
+#        IP mode      (LOCAL-DEV):         /app/
+#
+# GHCR image tags per environment:
+#   PRODUCTION  → latest, main-v2, <versioned>
+#   DEMO        → demo, develop-v2, <versioned>
+#   LOCAL-DEV   → local-dev, <versioned>
+#   build:*     → <commit-slug>, <versioned>
+#
+# Deploy flow:
+#   1. Tests + Docker build run in parallel (build does NOT wait for tests)
+#   2. Deploy waits for BOTH docker-build AND all test jobs to pass
+#   3. Images are pulled from GHCR (pre-built) — no rebuilding on the VM
+#   4. .env file is fully written from GitHub environment secrets/variables,
+#      uploaded via SCP, then deleted from the runner immediately
+#   5. VITE_APP_BASE_PATH baked at build time per environment:
+#        domain mode  (PRODUCTION / DEMO): /
+#        IP mode      (LOCAL-DEV):         /app/
+#
+# GHCR image tags per environment:
+#   PRODUCTION  → latest, main-v2, <versioned>
+#   DEMO        → demo, develop-v2, <versioned>
+#   LOCAL-DEV   → local-dev, <versioned>
+#   build:*     → <commit-slug>, <versioned>
+#
+# Key invariant: build does NOT wait for tests — they run in parallel.
+# Deploy waits for BOTH docker-build AND both CI test jobs (FE + MCP) to succeed.
+# Backend tests are enforced locally via the pre-push hook — not re-run in CI.
+# notify-slack always runs last and waits for everything.
+# ──────────────────────────────────────────────────────────────────────────────
+on:
+  push:
+    branches:
+      - main-v2
+      - develop-v2
+      - local-develop-v2
+      - '**'   # catch all branches so commit-message preview trigger works
+  pull_request:
+    branches:
+      - main-v2
+      - develop-v2
+  workflow_dispatch:
+
+env:
+  DOCKER_BUILDKIT: 1
+  COMPOSE_DOCKER_CLI_BUILD: 1
+  # GitHub Container Registry — all images (production, demo, local-dev, and preview)
+  GHCR_REGISTRY: ghcr.io
+  GHCR_ORG: cognitivtrust
+
+# Minimal default permissions; jobs that need more declare them explicitly.
+permissions:
+  contents: read
+  packages: write
+
+# ══════════════════════════════════════════════════════════════════════════════
+# TEST JOBS — run on every trigger (push + PR)
+# These are the gatekeepers: no Docker build happens unless both pass.
+#
+# Backend tests run locally via the pre-push git hook (.githooks/pre-push).
+# Install once with:  sh scripts/install-hooks.sh
+# ══════════════════════════════════════════════════════════════════════════════
+jobs:
+
+  # ── Frontend (React / Vite) ────────────────────────────────────────────────
+  test-frontend:
+    # runs-on: ubuntu-latest
+    runs-on: self-hosted
+    outputs:
+      result: ${{ steps.summary.outputs.result }}
+      detail: ${{ steps.summary.outputs.detail }}
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      # || true removed — lint failures should be visible and block shipping.
+      - name: Lint
+        id: lint
+        run: npm run lint
+
+      - name: Build
+        id: build
+        run: npm run build
+
+      - name: Emit test summary
+        id: summary
+        if: always()
+        run: |
+          if [ "${{ steps.lint.outcome }}" = "success" ] && [ "${{ steps.build.outcome }}" = "success" ]; then
+            echo "result=success" >> "$GITHUB_OUTPUT"
+            echo "detail=lint + build passed" >> "$GITHUB_OUTPUT"
+          else
+            echo "result=failure" >> "$GITHUB_OUTPUT"
+            FAILED=""
+            [ "${{ steps.lint.outcome }}" != "success" ] && FAILED="lint"
+            [ "${{ steps.build.outcome }}" != "success" ] && FAILED="${FAILED:+$FAILED + }build"
+            echo "detail=${FAILED} failed" >> "$GITHUB_OUTPUT"
+          fi
+
+  # ── MCP Gateway (Node.js) ──────────────────────────────────────────────────
+  test-mcp-gateway:
+    # runs-on: ubuntu-latest
+    runs-on: self-hosted
+    outputs:
+      result: ${{ steps.summary.outputs.result }}
+      detail: ${{ steps.summary.outputs.detail }}
+    defaults:
+      run:
+        working-directory: mcp-gateway
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: mcp-gateway/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      # || true removed — lint failures must be visible.
+      - name: Lint
+        id: lint
+        run: npm run lint
+
+      # || true removed — a broken build should never proceed to Docker push.
+      - name: Build
+        id: build
+        run: npm run build
+
+      - name: Emit test summary
+        id: summary
+        if: always()
+        run: |
+          if [ "${{ steps.lint.outcome }}" = "success" ] && [ "${{ steps.build.outcome }}" = "success" ]; then
+            echo "result=success" >> "$GITHUB_OUTPUT"
+            echo "detail=lint + build passed" >> "$GITHUB_OUTPUT"
+          else
+            echo "result=failure" >> "$GITHUB_OUTPUT"
+            FAILED=""
+            [ "${{ steps.lint.outcome }}" != "success" ] && FAILED="lint"
+            [ "${{ steps.build.outcome }}" != "success" ] && FAILED="${FAILED:+$FAILED + }build"
+            echo "detail=${FAILED} failed" >> "$GITHUB_OUTPUT"
+          fi
+
+  # ══════════════════════════════════════════════════════════════════════════════
+  # PREPARE — compute image tag and pipeline route outputs
+  # Only runs on push/workflow_dispatch events (not PRs) after all tests pass.
+  #
+  # Pipeline routing:
+  #   branch = main-v2          → is_main=true
+  #   branch = develop-v2       → is_develop=true
+  #   branch = local-develop-v2 → is_local_dev=true
+  #   commit msg starts "build:" (any branch) → is_build_commit=true
+  #   anything else             → all flags false; no Docker build happens
+  #
+  # vite_app_base_path output:
+  #   main-v2 / develop-v2  →  /      (domain mode — FQDN routing)
+  #   local-develop-v2       →  /app/  (IP mode — path-prefix routing)
+  #   all other branches     →  /app/  (safe default)
+  # ══════════════════════════════════════════════════════════════════════════════
+  prepare:
+    # runs-on: ubuntu-latest
+    runs-on: self-hosted
+    # Skip on pull_request events — we only build images for real branch pushes.
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    outputs:
+      image_tag:          ${{ steps.meta.outputs.image_tag }}
+      short_sha:          ${{ steps.meta.outputs.short_sha }}
+      is_main:            ${{ steps.meta.outputs.is_main }}
+      is_develop:         ${{ steps.meta.outputs.is_develop }}
+      is_local_dev:       ${{ steps.meta.outputs.is_local_dev }}
+      is_build_commit:    ${{ steps.meta.outputs.is_build_commit }}
+      # Build-routing outputs consumed by the unified docker-build job
+      should_build:       ${{ steps.meta.outputs.should_build }}
+      mutable_tag_1:      ${{ steps.meta.outputs.mutable_tag_1 }}
+      mutable_tag_2:      ${{ steps.meta.outputs.mutable_tag_2 }}
+      cache_scope:        ${{ steps.meta.outputs.cache_scope }}
+      sentry_env:         ${{ steps.meta.outputs.sentry_env }}
+      # VITE_APP_BASE_PATH baked into the frontend image at build time.
+      # Domain mode (PRODUCTION/DEMO): /   IP mode (LOCAL-DEV): /app/
+      vite_app_base_path: ${{ steps.meta.outputs.vite_app_base_path }}
+      # Whether tests must pass before building (only true for named envs)
+      require_tests:      ${{ steps.meta.outputs.require_tests }}
+      # Per-environment deployment gates.
+      # Each is 'true' only when its own version line changed in this push.
+      # workflow_dispatch bypasses all gates (always deploys the branch env).
+      prod_version_changed:      ${{ steps.meta.outputs.prod_version_changed }}
+      demo_version_changed:      ${{ steps.meta.outputs.demo_version_changed }}
+      local_dev_version_changed: ${{ steps.meta.outputs.local_dev_version_changed }}
+      prod_version:      ${{ steps.meta.outputs.prod_version }}
+      demo_version:      ${{ steps.meta.outputs.demo_version }}
+      local_dev_version: ${{ steps.meta.outputs.local_dev_version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compute image metadata
+        id: meta
+        run: |
+          SHORT_SHA="$(git rev-parse --short HEAD)"
+          TAG="$(date -u +%Y%m%d-%H%M%S)-${SHORT_SHA}"
+          BRANCH="${GITHUB_REF_NAME}"
+          COMMIT_MSG="$(git log -1 --format='%s')"
+
+          # Derive a Docker-safe slug from everything after "build:" in the
+          # commit subject. Used as the mutable GHCR tag for preview images.
+          # e.g.  "build: test new auth flow"  →  "test-new-auth-flow"
+          RAW_SLUG="$(echo "$COMMIT_MSG" | sed 's|^build:[[:space:]]*||' | sed 's|[^a-zA-Z0-9._-]|-|g' | sed 's|-\+|-|g' | sed 's|^-||;s|-$||' | cut -c1-100)"
+          COMMIT_SLUG="${RAW_SLUG:-${SHORT_SHA}}"
+
+          echo "image_tag=${TAG}"             >> "$GITHUB_OUTPUT"
+          echo "short_sha=${SHORT_SHA}"       >> "$GITHUB_OUTPUT"
+
+          if [ "$BRANCH" = "main-v2" ]; then
+            echo "is_main=true"              >> "$GITHUB_OUTPUT"
+            echo "is_develop=false"          >> "$GITHUB_OUTPUT"
+            echo "is_local_dev=false"        >> "$GITHUB_OUTPUT"
+            echo "is_build_commit=false"     >> "$GITHUB_OUTPUT"
+            echo "should_build=true"         >> "$GITHUB_OUTPUT"
+            echo "require_tests=true"        >> "$GITHUB_OUTPUT"
+            echo "mutable_tag_1=latest"      >> "$GITHUB_OUTPUT"
+            echo "mutable_tag_2=main-v2"     >> "$GITHUB_OUTPUT"
+            echo "cache_scope=prod"          >> "$GITHUB_OUTPUT"
+            echo "sentry_env=production"     >> "$GITHUB_OUTPUT"
+            echo "vite_app_base_path=/"      >> "$GITHUB_OUTPUT"
+          elif [ "$BRANCH" = "develop-v2" ]; then
+            echo "is_main=false"             >> "$GITHUB_OUTPUT"
+            echo "is_develop=true"           >> "$GITHUB_OUTPUT"
+            echo "is_local_dev=false"        >> "$GITHUB_OUTPUT"
+            echo "is_build_commit=false"     >> "$GITHUB_OUTPUT"
+            echo "should_build=true"         >> "$GITHUB_OUTPUT"
+            echo "require_tests=true"        >> "$GITHUB_OUTPUT"
+            echo "mutable_tag_1=demo"        >> "$GITHUB_OUTPUT"
+            echo "mutable_tag_2=develop-v2"  >> "$GITHUB_OUTPUT"
+            echo "cache_scope=demo"          >> "$GITHUB_OUTPUT"
+            echo "sentry_env=demo"           >> "$GITHUB_OUTPUT"
+            echo "vite_app_base_path=/"      >> "$GITHUB_OUTPUT"
+          elif [ "$BRANCH" = "local-develop-v2" ]; then
+            echo "is_main=false"             >> "$GITHUB_OUTPUT"
+            echo "is_develop=false"          >> "$GITHUB_OUTPUT"
+            echo "is_local_dev=true"         >> "$GITHUB_OUTPUT"
+            echo "is_build_commit=false"     >> "$GITHUB_OUTPUT"
+            echo "should_build=true"         >> "$GITHUB_OUTPUT"
+            echo "require_tests=true"        >> "$GITHUB_OUTPUT"
+            echo "mutable_tag_1=local-dev"   >> "$GITHUB_OUTPUT"
+            echo "mutable_tag_2="            >> "$GITHUB_OUTPUT"
+            echo "cache_scope=local-dev"     >> "$GITHUB_OUTPUT"
+            echo "sentry_env=local-dev"      >> "$GITHUB_OUTPUT"
+            echo "vite_app_base_path=/app/"  >> "$GITHUB_OUTPUT"
+          elif echo "$COMMIT_MSG" | grep -q "^build:"; then
+            echo "is_main=false"             >> "$GITHUB_OUTPUT"
+            echo "is_develop=false"          >> "$GITHUB_OUTPUT"
+            echo "is_local_dev=false"        >> "$GITHUB_OUTPUT"
+            echo "is_build_commit=true"      >> "$GITHUB_OUTPUT"
+            echo "should_build=true"         >> "$GITHUB_OUTPUT"
+            echo "require_tests=false"       >> "$GITHUB_OUTPUT"
+            echo "mutable_tag_1=${COMMIT_SLUG}" >> "$GITHUB_OUTPUT"
+            echo "mutable_tag_2="            >> "$GITHUB_OUTPUT"
+            echo "cache_scope=branch"        >> "$GITHUB_OUTPUT"
+            echo "sentry_env=preview"        >> "$GITHUB_OUTPUT"
+            echo "vite_app_base_path=/app/"  >> "$GITHUB_OUTPUT"
+          else
+            # All other branches: build images but don't gate on tests
+            BRANCH_SLUG="$(echo "$BRANCH" | sed 's|[^a-zA-Z0-9._-]|-|g' | sed 's|-\+|-|g' | sed 's|^-||;s|-$||' | cut -c1-50)"
+            echo "is_main=false"             >> "$GITHUB_OUTPUT"
+            echo "is_develop=false"          >> "$GITHUB_OUTPUT"
+            echo "is_local_dev=false"        >> "$GITHUB_OUTPUT"
+            echo "is_build_commit=false"     >> "$GITHUB_OUTPUT"
+            echo "should_build=true"         >> "$GITHUB_OUTPUT"
+            echo "require_tests=false"       >> "$GITHUB_OUTPUT"
+            echo "mutable_tag_1=${BRANCH_SLUG}" >> "$GITHUB_OUTPUT"
+            echo "mutable_tag_2="            >> "$GITHUB_OUTPUT"
+            echo "cache_scope=branch"        >> "$GITHUB_OUTPUT"
+            echo "sentry_env=preview"        >> "$GITHUB_OUTPUT"
+            echo "vite_app_base_path=/app/"  >> "$GITHUB_OUTPUT"
+          fi
+
+          # ── Per-environment deployment gates ────────────────────────────────
+          # Each environment has its own version line in deploy/DEPLOY_VERSION.
+          # Only the environment whose version line changed will be deployed.
+          # workflow_dispatch marks all three as changed so a manual trigger
+          # always deploys the branch's environment.
+          PROD_VER_CHANGED=false
+          DEMO_VER_CHANGED=false
+          LOCAL_DEV_VER_CHANGED=false
+
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            PROD_VER_CHANGED=true
+            DEMO_VER_CHANGED=true
+            LOCAL_DEV_VER_CHANGED=true
+          elif git rev-parse HEAD~1 >/dev/null 2>&1; then
+            FILE_DIFF=$(git diff HEAD~1 HEAD -- deploy/DEPLOY_VERSION 2>/dev/null || true)
+            echo "$FILE_DIFF" | grep -q '^+PRODUCTION_VERSION='  && PROD_VER_CHANGED=true      || true
+            echo "$FILE_DIFF" | grep -q '^+DEMO_VERSION='        && DEMO_VER_CHANGED=true      || true
+            echo "$FILE_DIFF" | grep -q '^+LOCAL_DEV_VERSION='   && LOCAL_DEV_VER_CHANGED=true || true
+          else
+            # First-ever commit on the branch — check if the file was introduced
+            ADDED=$(git show --name-only --format="" HEAD | grep "^deploy/DEPLOY_VERSION$" || true)
+            [ -n "$ADDED" ] && PROD_VER_CHANGED=true      || true
+            [ -n "$ADDED" ] && DEMO_VER_CHANGED=true      || true
+            [ -n "$ADDED" ] && LOCAL_DEV_VER_CHANGED=true || true
+          fi
+
+          PROD_VER="" ; DEMO_VER="" ; LOCAL_DEV_VER=""
+          if [ -f "deploy/DEPLOY_VERSION" ]; then
+            PROD_VER=$(grep      '^PRODUCTION_VERSION=' deploy/DEPLOY_VERSION | cut -d= -f2- | tr -d ' ')
+            DEMO_VER=$(grep      '^DEMO_VERSION='       deploy/DEPLOY_VERSION | cut -d= -f2- | tr -d ' ')
+            LOCAL_DEV_VER=$(grep '^LOCAL_DEV_VERSION='  deploy/DEPLOY_VERSION | cut -d= -f2- | tr -d ' ')
+          fi
+
+          echo "prod_version_changed=${PROD_VER_CHANGED}"           >> "$GITHUB_OUTPUT"
+          echo "demo_version_changed=${DEMO_VER_CHANGED}"           >> "$GITHUB_OUTPUT"
+          echo "local_dev_version_changed=${LOCAL_DEV_VER_CHANGED}" >> "$GITHUB_OUTPUT"
+          echo "prod_version=${PROD_VER}"                           >> "$GITHUB_OUTPUT"
+          echo "demo_version=${DEMO_VER}"                           >> "$GITHUB_OUTPUT"
+          echo "local_dev_version=${LOCAL_DEV_VER}"                 >> "$GITHUB_OUTPUT"
+
+          echo "────────────────────────────────"
+          echo "Branch:       $BRANCH"
+          echo "Commit msg:   $COMMIT_MSG"
+          echo "Image tag:    $TAG"
+          echo "Short SHA:    $SHORT_SHA"
+          echo "Deploy gates: PROD=${PROD_VER_CHANGED}(${PROD_VER})  DEMO=${DEMO_VER_CHANGED}(${DEMO_VER})  LOCAL=${LOCAL_DEV_VER_CHANGED}(${LOCAL_DEV_VER})"
+
+  # ══════════════════════════════════════════════════════════════════════════════
+  # DOCKER BUILD — unified build job for all branches (GHCR)
+  #
+  # Tags are computed dynamically from prepare outputs:
+  #   main-v2          → <versioned>, latest, main-v2  (cache: *-prod)
+  #   develop-v2       → <versioned>, demo, develop-v2  (cache: *-demo)
+  #   local-develop-v2 → <versioned>, local-dev         (cache: *-local-dev)
+  #   build:*          → <versioned>, <commit-slug>      (cache: *-branch)
+  #
+  # VITE_APP_BASE_PATH is computed per environment in prepare:
+  #   domain mode (PRODUCTION/DEMO): /
+  #   IP mode     (LOCAL-DEV):       /app/
+  # ══════════════════════════════════════════════════════════════════════════════
+  docker-build:
+    # runs-on: ubuntu-latest
+    runs-on: self-hosted
+    needs: [prepare]
+    # Build runs in parallel with tests — no test gate here.
+    # Deploy jobs (below) enforce the combined test + build pass requirement.
+    if: needs.prepare.outputs.should_build == 'true'
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix:
+        service:
+          - name: backend
+            context: ./backend
+            file: ./backend/Dockerfile
+          - name: frontend
+            context: ./frontend
+            file: ./frontend/Dockerfile.prod
+          - name: mcp-gateway
+            context: ./mcp-gateway
+            file: ./mcp-gateway/Dockerfile
+          - name: website
+            context: ./website
+            file: ./website/Dockerfile
+          - name: proxy
+            context: ./deploy/proxy
+            file: ./deploy/proxy/Dockerfile
+          # mkdocs image ships only the runtime (nginx + mkdocs-material + plugins).
+          # Docs content (docs/ + mkdocs.yml) is bind-mounted at container start,
+          # so the build context is intentionally limited to deploy/mkdocs/.
+          - name: mkdocs
+            context: ./deploy/mkdocs
+            file: ./deploy/mkdocs/Dockerfile
+          # ── Context Brain images (all built from ./backend/brain context) ─────
+          - name: brain-api
+            context: ./backend/brain
+            file: ./backend/brain/api/Dockerfile
+            brain_version: ${{ needs.prepare.outputs.image_tag }}
+          - name: brain-assembler
+            context: ./backend/brain
+            file: ./backend/brain/assembler/Dockerfile
+            brain_version: ${{ needs.prepare.outputs.image_tag }}
+          - name: brain-extractor-realtime
+            context: ./backend/brain
+            file: ./backend/brain/extractors/Dockerfile.realtime
+            brain_version: ${{ needs.prepare.outputs.image_tag }}
+          - name: brain-extractor-polling
+            context: ./backend/brain
+            file: ./backend/brain/extractors/Dockerfile.polling
+            brain_version: ${{ needs.prepare.outputs.image_tag }}
+          - name: brain-extractor-generic
+            context: ./backend/brain
+            file: ./backend/brain/extractors/Dockerfile.generic
+            brain_version: ${{ needs.prepare.outputs.image_tag }}
+          - name: brain-linker
+            context: ./backend/brain
+            file: ./backend/brain/linkers/Dockerfile
+            brain_version: ${{ needs.prepare.outputs.image_tag }}
+          - name: brain-embedder
+            context: ./backend/brain
+            file: ./backend/brain/embedder/Dockerfile
+            brain_version: ${{ needs.prepare.outputs.image_tag }}
+          - name: brain-learning
+            context: ./backend/brain
+            file: ./backend/brain/learning/Dockerfile
+            brain_version: ${{ needs.prepare.outputs.image_tag }}
+          - name: brain-mcp
+            context: ./backend/brain
+            file: ./backend/brain/mcp/Dockerfile
+            brain_version: ${{ needs.prepare.outputs.image_tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          # Prefer a long-lived PAT (GHCR_TOKEN) when set — required for packages
+          # that GitHub has not yet linked to this repository, or when the org's
+          # Actions package-write policy blocks GITHUB_TOKEN from creating new
+          # container packages.  Fall back to GITHUB_TOKEN for all other cases.
+          password: ${{ secrets.GHCR_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Compute image tags
+        id: tags
+        run: |
+          BASE="${{ env.GHCR_REGISTRY }}/${{ env.GHCR_ORG }}/${{ matrix.service.name }}"
+          TAGS="${BASE}:${{ needs.prepare.outputs.image_tag }}"
+          TAG1="${{ needs.prepare.outputs.mutable_tag_1 }}"
+          TAG2="${{ needs.prepare.outputs.mutable_tag_2 }}"
+          [ -n "$TAG1" ] && TAGS="${TAGS}"$'\n'"${BASE}:${TAG1}"
+          [ -n "$TAG2" ] && TAGS="${TAGS}"$'\n'"${BASE}:${TAG2}"
+          {
+            echo "tags<<EOF"
+            echo "$TAGS"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build & push ${{ matrix.service.name }}
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.service.context }}
+          file: ${{ matrix.service.file }}
+          push: true
+          tags: ${{ steps.tags.outputs.tags }}
+          build-args: |
+            BRAIN_VERSION=${{ matrix.service.brain_version }}
+            VITE_API_BASE_URL=${{ secrets.API_BASE }}
+            # VITE_APP_BASE_PATH is per-environment (computed in prepare):
+            #   domain mode (PRODUCTION/DEMO): /
+            #   IP mode     (LOCAL-DEV):       /app/
+            VITE_APP_BASE_PATH=${{ needs.prepare.outputs.vite_app_base_path }}
+            VITE_SENTRY_DSN=${{ secrets.VITE_SENTRY_DSN }}
+            VITE_SENTRY_ENVIRONMENT=${{ needs.prepare.outputs.sentry_env }}
+            VITE_POSTHOG_API_KEY=${{ secrets.VITE_POSTHOG_API_KEY }}
+            VITE_POSTHOG_HOST=${{ secrets.VITE_POSTHOG_HOST }}
+            NEXT_PUBLIC_API_URL=${{ secrets.API_BASE }}
+            NEXT_PUBLIC_PLATFORM_URL=${{ secrets.FRONTEND_URL }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/CognitivTrust/platform
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.created=${{ github.event.head_commit.timestamp }}
+            org.opencontainers.image.title=${{ matrix.service.name }}
+            org.opencontainers.image.version=${{ needs.prepare.outputs.image_tag }}
+            org.opencontainers.image.ref.name=${{ github.ref_name }}
+          cache-from: type=gha,scope=${{ matrix.service.name }}-${{ needs.prepare.outputs.cache_scope }}
+          cache-to:   type=gha,mode=max,scope=${{ matrix.service.name }}-${{ needs.prepare.outputs.cache_scope }}
+          provenance: false
+
+  # ══════════════════════════════════════════════════════════════════════════════
+  # ENV-VAR COVERAGE CHECK — Runs on every push (non-blocking, advisory only).
+  #
+  # Two checks:
+  #   A) All secrets declared in deploy-env.yml are actually configured in each
+  #      GitHub environment (catches forgotten secret setup after code changes).
+  #   B) Env vars referenced in backend/frontend code are covered by either
+  #      deploy-env.yml secrets or GitHub Variables (catches new vars added in
+  #      code but never added to GitHub environment settings).
+  #
+  # Uses ::warning:: annotations — visible in the Actions summary without
+  # blocking the rest of the pipeline (continue-on-error: true).
+  # ══════════════════════════════════════════════════════════════════════════════
+  check-env-vars:
+    name: "Check env var coverage"
+    # runs-on: ubuntu-latest
+    runs-on: self-hosted
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compare code references against GitHub environment config
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO:     ${{ github.repository }}
+        run: |
+          set -uo pipefail
+          HAS_WARN=0
+
+          # ── A1. Secrets declared in deploy-env.yml ────────────────────────
+          echo "══ Declared secrets in deploy-env.yml (_S_ entries) ═══════════"
+          DECLARED=$(grep -oP '^\s+_S_\K[A-Z_0-9]+' .github/workflows/deploy-env.yml \
+                     | sort -u)
+          DECL_COUNT=$(printf '%s\n' $DECLARED | grep -c . || echo 0)
+          echo "  Found ${DECL_COUNT} declared secrets."
+
+          # ── A2. GitHub environment secrets presence check ─────────────────
+          echo ""
+          echo "══ GitHub environment secrets presence ══════════════════════════"
+          for ENV in PRODUCTION DEMO LOCAL-DEV; do
+            printf "  %-14s : " "$ENV"
+            CONFIGURED=$(gh api "repos/${REPO}/environments/${ENV}/secrets" \
+              --jq '[.secrets[].name] | join(" ")' 2>/dev/null || true)
+            if [ -z "$CONFIGURED" ]; then
+              echo "⚠  not accessible or no secrets — skipping"
+              continue
+            fi
+            MISSING=""
+            for s in $DECLARED; do
+              printf '%s ' "$CONFIGURED" | grep -qw "$s" || MISSING="$MISSING $s"
+            done
+            if [ -n "$MISSING" ]; then
+              echo "gaps:"
+              for m in $MISSING; do
+                echo "::warning file=.github/workflows/deploy-env.yml::Secret '${m}' is declared in deploy-env.yml but NOT configured in the '${ENV}' GitHub environment"
+                printf '    ✗ %s\n' "$m"
+              done
+              HAS_WARN=1
+            else
+              echo "✓  all ${DECL_COUNT} secrets present"
+            fi
+          done
+
+          # ── A3. GitHub environment variables (union of all envs) ──────────
+          echo ""
+          echo "══ GitHub environment variables ════════════════════════════════"
+          ALL_GH_VARS=""
+          for ENV in PRODUCTION DEMO LOCAL-DEV; do
+            VARS=$(gh api "repos/${REPO}/environments/${ENV}/variables" \
+              --jq '[.variables[].name] | join(" ")' 2>/dev/null || true)
+            ALL_GH_VARS="$ALL_GH_VARS $VARS"
+          done
+          ALL_GH_VARS=$(printf '%s\n' $ALL_GH_VARS | sort -u | tr '\n' ' ')
+          VAR_COUNT=$(printf '%s\n' $ALL_GH_VARS | grep -c . || echo 0)
+          echo "  Found ${VAR_COUNT} GitHub Variables across all environments."
+
+          # ── B. Code scan for env var references ──────────────────────────
+          echo ""
+          echo "══ Code scan ═══════════════════════════════════════════════════"
+
+          # Backend Python: os.getenv("VAR") / os.environ.get("VAR")
+          BACKEND_REFS=$(grep -rh --include="*.py" backend/ \
+            -P '(?:os\.getenv|os\.environ\.get)\(\s*["\x27]([A-Z_][A-Z0-9_]*)["\x27]' \
+            2>/dev/null \
+            | grep -oP '(?:getenv|environ\.get)\(\s*["\x27]\K[A-Z_][A-Z0-9_]+' \
+            | sort -u || true)
+
+          # Frontend: import.meta.env.VITE_* (Vite variables)
+          FRONTEND_REFS=$(grep -rh frontend/ \
+            --include="*.ts" --include="*.tsx" --include="*.js" --include="*.jsx" \
+            -oP 'import\.meta\.env\.\K(VITE_[A-Z_0-9]+)' \
+            2>/dev/null | sort -u || true)
+
+          ALL_CODE_REFS=$(printf '%s\n' $BACKEND_REFS $FRONTEND_REFS \
+                          | sort -u | grep -v '^$' || true)
+          CODE_COUNT=$(printf '%s\n' $ALL_CODE_REFS | grep -c . || echo 0)
+          echo "  Found ${CODE_COUNT} distinct env var references in code."
+
+          # Build allowlist: declared secrets + GitHub vars + computed/infra vars
+          INFRA_VARS="IMAGE_TAG IMAGE_REGISTRY DATABASE_URL REDIS_URL RABBITMQ_URL
+                      DB_HOST DB_PORT DB_USER DB_NAME DB_PASSWORD
+                      PYTHONPATH PYTHONDONTWRITEBYTECODE PYTHONUNBUFFERED
+                      COMPOSE_PROFILES COMPOSE_EXTRA NODE_ENV"
+          ALLOWLIST="$DECLARED $ALL_GH_VARS $INFRA_VARS"
+
+          # ── B2. Cross-reference ───────────────────────────────────────────
+          echo ""
+          echo "══ Unmatched references (code vs deploy config) ════════════════"
+          UNGAPPED=""
+          for ref in $ALL_CODE_REFS; do
+            if ! printf '%s\n' $ALLOWLIST | grep -qxF "$ref"; then
+              UNGAPPED="$UNGAPPED $ref"
+            fi
+          done
+
+          if [ -n "$UNGAPPED" ]; then
+            echo "  Env vars in code with no matching GitHub secret or variable:"
+            for v in $UNGAPPED; do
+              echo "::warning::Env var '${v}' used in code but not found in deploy-env.yml or any GitHub environment — add it to GitHub environment settings and to deploy-env.yml if it is a secret"
+              printf '  ⚠  %s\n' "$v"
+            done
+            HAS_WARN=1
+          else
+            echo "  ✓  All ${CODE_COUNT} code references are accounted for."
+          fi
+
+          # ── Summary ───────────────────────────────────────────────────────
+          echo ""
+          echo "════════════════════════════════════════════════════════════════"
+          if [ "$HAS_WARN" -eq 1 ]; then
+            echo "⚠  Env var gaps found — see ::warning:: annotations above."
+            echo "   Fix:"
+            echo "   1. Settings → Environments → <env> → Secrets / Variables"
+            echo "   2. Add the missing entries there"
+            echo "   3. Add secrets to deploy-env.yml under _S_<VAR_NAME>"
+          else
+            echo "✓  All environment variable references are fully configured."
+          fi
+
+  # ══════════════════════════════════════════════════════════════════════════════
+  # DEPLOY — Three environments; all steps live in deploy-env.yml (reusable).
+  # Only environment-specific values are declared here; everything else is shared.
+  #
+  # Deployment gate: the environment's own version line in deploy/DEPLOY_VERSION
+  # must change in the push, OR the run must be triggered via workflow_dispatch.
+  # Regular pushes and sync-back merges that do NOT bump the relevant version
+  # line skip the deploy for that environment — tests and env-var check always run.
+  #
+  # Environment → compose file → infra services:
+  #   PRODUCTION  docker-compose.prod.yml  redis rabbitmq cloudsql-proxy
+  #   DEMO        docker-compose.prod.yml  redis rabbitmq cloudsql-proxy
+  #   LOCAL-DEV   docker-compose.dev.yml   redis rabbitmq postgres
+  # ══════════════════════════════════════════════════════════════════════════════
+  deploy-production:
+    needs: [prepare, docker-build, test-frontend, test-mcp-gateway]
+    if: |
+      needs.prepare.outputs.is_main == 'true' &&
+      (needs.prepare.outputs.prod_version_changed == 'true' || github.event_name == 'workflow_dispatch') &&
+      needs.docker-build.result == 'success' &&
+      needs.test-frontend.result == 'success' &&
+      needs.test-mcp-gateway.result == 'success'
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    uses: ./.github/workflows/deploy-env.yml
+    secrets: inherit
+    with:
+      environment:        PRODUCTION
+      image_tag:          ${{ needs.prepare.outputs.image_tag }}
+      deploy_version:     ${{ needs.prepare.outputs.prod_version }}
+      deploy_branch:      main-v2
+      compose_extra_file: docker-compose.prod.yml
+      compose_profiles:   prod
+      log_branch_label:   main-v2
+      brain_enabled:      true
+      mkdocs_enabled:     false
+
+  deploy-demo:
+    needs: [prepare, docker-build, test-frontend, test-mcp-gateway]
+    if: |
+      needs.prepare.outputs.is_develop == 'true' &&
+      (needs.prepare.outputs.demo_version_changed == 'true' || github.event_name == 'workflow_dispatch') &&
+      needs.docker-build.result == 'success' &&
+      needs.test-frontend.result == 'success' &&
+      needs.test-mcp-gateway.result == 'success'
+    concurrency:
+      group: deploy-demo
+      cancel-in-progress: false
+    uses: ./.github/workflows/deploy-env.yml
+    secrets: inherit
+    with:
+      environment:        DEMO
+      image_tag:          ${{ needs.prepare.outputs.image_tag }}
+      deploy_version:     ${{ needs.prepare.outputs.demo_version }}
+      deploy_branch:      develop-v2
+      compose_extra_file: docker-compose.dev.yml
+      compose_profiles:   ""
+      log_branch_label:   develop-v2
+      brain_enabled:      true
+      mkdocs_enabled:     true
+
+  deploy-local-dev:
+    needs: [prepare, docker-build, test-frontend, test-mcp-gateway]
+    if: |
+      needs.prepare.outputs.is_local_dev == 'true' &&
+      (needs.prepare.outputs.local_dev_version_changed == 'true' || github.event_name == 'workflow_dispatch') &&
+      needs.docker-build.result == 'success' &&
+      needs.test-frontend.result == 'success' &&
+      needs.test-mcp-gateway.result == 'success'
+    concurrency:
+      group: deploy-local-dev
+      cancel-in-progress: false
+    uses: ./.github/workflows/deploy-env.yml
+    secrets: inherit
+    with:
+      environment:        LOCAL-DEV
+      image_tag:          ${{ needs.prepare.outputs.image_tag }}
+      deploy_version:     ${{ needs.prepare.outputs.local_dev_version }}
+      deploy_branch:      ${{ github.ref_name }}
+      compose_extra_file: docker-compose.dev.yml
+      compose_profiles:   ""
+      log_branch_label:   local-develop-v2
+      bootstrap:          true
+      brain_enabled:      true
+      mkdocs_enabled:     true
+
+  # ══════════════════════════════════════════════════════════════════════════════
+  # CLEANUP — Prune stale untagged GHCR images
+  # Runs automatically after every successful production push, and on demand.
+  # ══════════════════════════════════════════════════════════════════════════════
+  cleanup-ghcr:
+    # runs-on: ubuntu-latest
+    runs-on: self-hosted
+    # Run after prod deploy completes (not in parallel with it), or on demand.
+    needs: [deploy-production]
+    if: |
+      always() &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'push' && github.ref == 'refs/heads/main-v2'))
+    permissions:
+      packages: write
+    steps:
+      - name: Cleanup old GHCR backend images
+        uses: actions/delete-package-versions@v5
+        with:
+          package-name: backend
+          package-type: container
+          min-versions-to-keep: 50
+          delete-only-untagged-versions: true
+        continue-on-error: true
+
+      - name: Cleanup old GHCR frontend images
+        uses: actions/delete-package-versions@v5
+        with:
+          package-name: frontend
+          package-type: container
+          min-versions-to-keep: 50
+          delete-only-untagged-versions: true
+        continue-on-error: true
+
+      - name: Cleanup old GHCR mcp-gateway images
+        uses: actions/delete-package-versions@v5
+        with:
+          package-name: mcp-gateway
+          package-type: container
+          min-versions-to-keep: 50
+          delete-only-untagged-versions: true
+        continue-on-error: true
+
+      - name: Cleanup old GHCR website images
+        uses: actions/delete-package-versions@v5
+        with:
+          package-name: website
+          package-type: container
+          min-versions-to-keep: 50
+          delete-only-untagged-versions: true
+        continue-on-error: true
+
+      - name: Cleanup old GHCR proxy images
+        uses: actions/delete-package-versions@v5
+        with:
+          package-name: proxy
+          package-type: container
+          min-versions-to-keep: 50
+          delete-only-untagged-versions: true
+        continue-on-error: true
+
+      - name: Cleanup old GHCR mkdocs images
+        uses: actions/delete-package-versions@v5
+        with:
+          package-name: mkdocs
+          package-type: container
+          min-versions-to-keep: 50
+          delete-only-untagged-versions: true
+        continue-on-error: true
+
+      - name: Cleanup old GHCR brain-api images
+        uses: actions/delete-package-versions@v5
+        with:
+          package-name: brain-api
+          package-type: container
+          min-versions-to-keep: 50
+          delete-only-untagged-versions: true
+        continue-on-error: true
+
+      - name: Cleanup old GHCR brain-assembler images
+        uses: actions/delete-package-versions@v5
+        with:
+          package-name: brain-assembler
+          package-type: container
+          min-versions-to-keep: 50
+          delete-only-untagged-versions: true
+        continue-on-error: true
+
+      - name: Cleanup old GHCR brain-extractor-realtime images
+        uses: actions/delete-package-versions@v5
+        with:
+          package-name: brain-extractor-realtime
+          package-type: container
+          min-versions-to-keep: 50
+          delete-only-untagged-versions: true
+        continue-on-error: true
+
+      - name: Cleanup old GHCR brain-extractor-polling images
+        uses: actions/delete-package-versions@v5
+        with:
+          package-name: brain-extractor-polling
+          package-type: container
+          min-versions-to-keep: 50
+          delete-only-untagged-versions: true
+        continue-on-error: true
+
+      - name: Cleanup old GHCR brain-extractor-generic images
+        uses: actions/delete-package-versions@v5
+        with:
+          package-name: brain-extractor-generic
+          package-type: container
+          min-versions-to-keep: 50
+          delete-only-untagged-versions: true
+        continue-on-error: true
+
+      - name: Cleanup old GHCR brain-linker images
+        uses: actions/delete-package-versions@v5
+        with:
+          package-name: brain-linker
+          package-type: container
+          min-versions-to-keep: 50
+          delete-only-untagged-versions: true
+        continue-on-error: true
+
+      - name: Cleanup old GHCR brain-embedder images
+        uses: actions/delete-package-versions@v5
+        with:
+          package-name: brain-embedder
+          package-type: container
+          min-versions-to-keep: 50
+          delete-only-untagged-versions: true
+        continue-on-error: true
+
+      - name: Cleanup old GHCR brain-learning images
+        uses: actions/delete-package-versions@v5
+        with:
+          package-name: brain-learning
+          package-type: container
+          min-versions-to-keep: 50
+          delete-only-untagged-versions: true
+        continue-on-error: true
+
+      - name: Cleanup old GHCR brain-mcp images
+        uses: actions/delete-package-versions@v5
+        with:
+          package-name: brain-mcp
+          package-type: container
+          min-versions-to-keep: 50
+          delete-only-untagged-versions: true
+        continue-on-error: true
+
+  # ══════════════════════════════════════════════════════════════════════════════
+  # NOTIFY SLACK — Rich build/deploy summary posted to #ci-builds channel
+  # Fires after deploy (prod/demo/local-dev) or docker-build (preview/build: branches).
+  # Requires secret: SLACK_BUILD_WEBHOOK_URL (Slack Incoming Webhook URL)
+  # ══════════════════════════════════════════════════════════════════════════════
+  notify-slack:
+    # runs-on: ubuntu-latest
+    runs-on: self-hosted
+    if: |
+      always() &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      needs.prepare.result != 'skipped'
+    needs:
+      - prepare
+      - test-frontend
+      - test-mcp-gateway
+      - docker-build
+      - deploy-production
+      - deploy-demo
+      - deploy-local-dev
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Send Slack notification
+        env:
+          SLACK_BUILD_WEBHOOK_URL: ${{ secrets.SLACK_BUILD_WEBHOOK_URL }}
+          IMAGE_TAG:          ${{ needs.prepare.outputs.image_tag }}
+          MUTABLE_TAG_1:      ${{ needs.prepare.outputs.mutable_tag_1 }}
+          MUTABLE_TAG_2:      ${{ needs.prepare.outputs.mutable_tag_2 }}
+          IS_MAIN:            ${{ needs.prepare.outputs.is_main }}
+          IS_DEVELOP:         ${{ needs.prepare.outputs.is_develop }}
+          IS_LOCAL_DEV:       ${{ needs.prepare.outputs.is_local_dev }}
+          PROD_VERSION:       ${{ needs.prepare.outputs.prod_version }}
+          DEMO_VERSION:       ${{ needs.prepare.outputs.demo_version }}
+          LOCAL_DEV_VERSION:  ${{ needs.prepare.outputs.local_dev_version }}
+          FE_RESULT:          ${{ needs.test-frontend.outputs.result }}
+          FE_DETAIL:          ${{ needs.test-frontend.outputs.detail }}
+          MCP_RESULT:         ${{ needs.test-mcp-gateway.outputs.result }}
+          MCP_DETAIL:         ${{ needs.test-mcp-gateway.outputs.detail }}
+          BUILD_RESULT:       ${{ needs.docker-build.result }}
+          DEPLOY_RESULT:           ${{ needs.deploy-production.result }}
+          DEPLOY_DEMO_RESULT:      ${{ needs.deploy-demo.result }}
+          DEPLOY_LOCAL_DEV_RESULT: ${{ needs.deploy-local-dev.result }}
+          RUN_URL:    ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}
+          BRANCH:    ${{ github.ref_name }}
+          ACTOR:     ${{ github.actor }}
+          SHORT_SHA: ${{ needs.prepare.outputs.short_sha }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "$SLACK_BUILD_WEBHOOK_URL" ]; then
+            echo "SLACK_BUILD_WEBHOOK_URL not set — skipping notification"
+            exit 0
+          fi
+
+          # ── Commit author ──────────────────────────────────────────────────
+          AUTHOR="${{ github.event.head_commit.author.name }}"
+          if [ -z "$AUTHOR" ]; then AUTHOR="$(git log -1 --format='%an')"; fi
+          COMMIT_MSG="$(git log -1 --format='%s')"
+
+          # ── Pipeline status ────────────────────────────────────────────────
+          # Tests + build must pass. A skipped deploy (no version bump) is fine.
+          # Only an explicit failure/cancellation of a deploy job colours the bar red.
+          PIPELINE_OK=true
+          [ "$FE_RESULT"    != "success" ] && PIPELINE_OK=false
+          [ "$MCP_RESULT"   != "success" ] && PIPELINE_OK=false
+          [ "$BUILD_RESULT" != "success" ] && PIPELINE_OK=false
+          [ "$IS_MAIN"      = "true" ] && [ "$DEPLOY_RESULT"           = "failure" ] && PIPELINE_OK=false
+          [ "$IS_DEVELOP"   = "true" ] && [ "$DEPLOY_DEMO_RESULT"      = "failure" ] && PIPELINE_OK=false
+          [ "$IS_LOCAL_DEV" = "true" ] && [ "$DEPLOY_LOCAL_DEV_RESULT" = "failure" ] && PIPELINE_OK=false
+
+          if $PIPELINE_OK; then
+            COLOR="#2eb886"; TITLE_ICON=":white_check_mark:"
+          else
+            COLOR="#e01e5a"; TITLE_ICON=":x:"
+          fi
+
+          icon() { [ "$1" = "success" ] && echo ":white_check_mark:" || echo ":x:"; }
+          FE_ICON="$(icon "$FE_RESULT")"
+          MCP_ICON="$(icon "$MCP_RESULT")"
+
+          # ── Deploy status ──────────────────────────────────────────────────
+          # success   → show env + version
+          # skipped   → no version bump in this push (tests-only run, safe)
+          # failure   → something went wrong during deploy
+          # not a deploy branch → preview build
+          if   [ "$DEPLOY_RESULT"           = "success" ]; then
+            DEPLOY_TEXT=":rocket: Production v${PROD_VERSION}"
+          elif [ "$DEPLOY_DEMO_RESULT"      = "success" ]; then
+            DEPLOY_TEXT=":hammer_and_wrench: Demo v${DEMO_VERSION}"
+          elif [ "$DEPLOY_LOCAL_DEV_RESULT" = "success" ]; then
+            DEPLOY_TEXT=":computer: Local-Dev v${LOCAL_DEV_VERSION}"
+          elif [ "$DEPLOY_RESULT"           = "failure" ] && [ "$IS_MAIN"      = "true" ]; then
+            DEPLOY_TEXT=":warning: Production deploy failed"
+          elif [ "$DEPLOY_DEMO_RESULT"      = "failure" ] && [ "$IS_DEVELOP"   = "true" ]; then
+            DEPLOY_TEXT=":warning: Demo deploy failed"
+          elif [ "$DEPLOY_LOCAL_DEV_RESULT" = "failure" ] && [ "$IS_LOCAL_DEV" = "true" ]; then
+            DEPLOY_TEXT=":warning: Local-Dev deploy failed"
+          elif [ "$IS_MAIN" = "true" ] || [ "$IS_DEVELOP" = "true" ] || [ "$IS_LOCAL_DEV" = "true" ]; then
+            DEPLOY_TEXT=":fast_forward: Tests only — no version bump"
+          else
+            DEPLOY_TEXT=":mag: Preview (no deploy)"
+          fi
+
+          # ── Tag line (versioned + mutable aliases) ─────────────────────────
+          TAG_LIST="\`${IMAGE_TAG}\`"
+          [ -n "$MUTABLE_TAG_1" ] && TAG_LIST+=",  \`${MUTABLE_TAG_1}\`"
+          [ -n "$MUTABLE_TAG_2" ] && TAG_LIST+=",  \`${MUTABLE_TAG_2}\`"
+
+          # ── Build Block Kit payload (compact layout) ───────────────────────
+          PAYLOAD=$(jq -nc \
+            --arg color       "$COLOR" \
+            --arg branch      "$BRANCH" \
+            --arg author      "$AUTHOR" \
+            --arg commit_msg  "$COMMIT_MSG" \
+            --arg short_sha   "$SHORT_SHA" \
+            --arg commit_url  "$COMMIT_URL" \
+            --arg fe_icon     "$FE_ICON" \
+            --arg mcp_icon    "$MCP_ICON" \
+            --arg tag_list    "$TAG_LIST" \
+            --arg deploy_text "$DEPLOY_TEXT" \
+            --arg run_url     "$RUN_URL" \
+            '{
+              attachments: [{
+                color: $color,
+                blocks: [
+                  {
+                    type: "header",
+                    text: { type: "plain_text", text: ("CI/CD — " + $branch), emoji: true }
+                  },
+                  {
+                    type: "section",
+                    fields: [
+                      { type: "mrkdwn", text: ("*Author*\n" + $author) },
+                      { type: "mrkdwn", text: ("*Commit*\n<" + $commit_url + "|`" + $short_sha + "`> " + $commit_msg) }
+                    ]
+                  },
+                  {
+                    type: "section",
+                    text: {
+                      type: "mrkdwn",
+                      text: ("*Tests*  " + $fe_icon + " FE  " + $mcp_icon + " MCP  :house: BE (pre-push)\n*Deploy*  " + $deploy_text + "  |  *Tags*  " + $tag_list)
+                    }
+                  },
+                  {
+                    type: "actions",
+                    elements: [
+                      {
+                        type: "button",
+                        text: { type: "plain_text", text: "View Run", emoji: true },
+                        url: $run_url,
+                        style: "primary"
+                      }
+                    ]
+                  }
+                ]
+              }]
+            }')
+
+          HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+            -X POST \
+            -H "Content-Type: application/json" \
+            --data "$PAYLOAD" \
+            "$SLACK_BUILD_WEBHOOK_URL")
+
+          if [ "$HTTP_STATUS" != "200" ]; then
+            echo "Slack webhook returned HTTP ${HTTP_STATUS}"
+            exit 1
+          fi
+          echo "Slack notification sent (HTTP ${HTTP_STATUS})"

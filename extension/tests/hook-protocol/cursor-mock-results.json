@@ -1,0 +1,156 @@
+{
+  "track": "cursor-mock",
+  "passed": 1,
+  "failed": 0,
+  "overallVerdict": "PASS",
+  "results": [
+    {
+      "scenarioId": "C6",
+      "name": "beforeSubmitPrompt · hello world node · ALLOW (safe)",
+      "event": "beforeSubmitPrompt",
+      "mockVerdict": "allow",
+      "pass": true,
+      "result": {
+        "exitCode": 0,
+        "stdout": "{\"continue\":true,\"user_message\":\"[CognitivTrust MCP workflow]\\nFor this coding request, use the `cognitivtrust` MCP tools rather than proceeding from local code alone:\\n1. Call `secure_intent` before planning when the task touches inputs, auth, data, external systems, dependencies, or state changes.\\n2. Every time ANY CognitivTrust MCP tool returns `brain_context.developer_guidance.top_signals`, show a **Brain context impact** block.\\n   Format each signal as: 'Brain found: <summary>' / 'Why it matters: <reason>' / 'Changed work: <what you changed>'.\\n   Show up to three signals. If Brain is degraded, note '(advisory)' in the header.\\n   Do NOT hide Brain signals behind a generic sentence — show the actual signal summaries.\\n3. Draft the plan, then call `secure_plan_check` before editing code.\\n4. If adding/upgrading packages, call `verify_dependencies` before install.\\n5. Before finalizing changed code, call `secure_diff_review` and address any block/warn findings.\\n6. After `record_security_decision`, show what Brain stored and how it affects future sessions.\"}\n",
+        "stderr": "DEBUG: {\"status\":\"ok\"}\nDEBUG: {\"verdict\":\"allow\",\"violations\":[],\"intelligence\":null,\"message\":\"\"}\n",
+        "durationMs": 138
+      },
+      "checks": [
+        {
+          "label": "Protocol compliance — exit code",
+          "pass": true,
+          "detail": "expected 0, got 0"
+        },
+        {
+          "label": "Protocol compliance — stdout is valid JSON",
+          "pass": true,
+          "detail": "parsed successfully ✓"
+        },
+        {
+          "label": "Protocol compliance — stdout.continue === true",
+          "pass": true,
+          "detail": "got: true"
+        },
+        {
+          "label": "Intelligence injection — user_message contains \"CognitivTrust MCP workflow\"",
+          "pass": true,
+          "detail": "found ✓"
+        },
+        {
+          "label": "Intelligence injection — user_message contains \"Call `secure_intent` before planning\"",
+          "pass": true,
+          "detail": "found ✓"
+        },
+        {
+          "label": "Intelligence injection — user_message contains \"ANY CognitivTrust MCP tool\"",
+          "pass": true,
+          "detail": "found ✓"
+        },
+        {
+          "label": "Intelligence injection — user_message contains \"Brain context impact\"",
+          "pass": true,
+          "detail": "found ✓"
+        },
+        {
+          "label": "Intelligence injection — user_message contains \"Brain found\"",
+          "pass": true,
+          "detail": "found ✓"
+        },
+        {
+          "label": "Intelligence injection — user_message contains \"Why it matters\"",
+          "pass": true,
+          "detail": "found ✓"
+        },
+        {
+          "label": "Intelligence injection — user_message contains \"Changed work\"",
+          "pass": true,
+          "detail": "found ✓"
+        },
+        {
+          "label": "Intelligence injection — user_message contains \"Do NOT hide Brain signals\"",
+          "pass": true,
+          "detail": "found ✓"
+        },
+        {
+          "label": "Intelligence injection — user_message contains \"call `secure_plan_check` before editing code\"",
+          "pass": true,
+          "detail": "found ✓"
+        },
+        {
+          "label": "Intelligence injection — user_message contains \"call `secure_diff_review`\"",
+          "pass": true,
+          "detail": "found ✓"
+        },
+        {
+          "label": "Context presence — analyze payload.repo_name",
+          "pass": true,
+          "detail": "\"platform\" ✓"
+        },
+        {
+          "label": "Context presence — analyze payload.branch_name",
+          "pass": true,
+          "detail": "\"CT-Brain\" ✓"
+        },
+        {
+          "label": "Context presence — analyze payload.commit_sha",
+          "pass": true,
+          "detail": "\"b8e40c6c98bcbe475dbeb2e07c73985a49d90a7e\" ✓"
+        },
+        {
+          "label": "Context presence — analyze payload.working_directory",
+          "pass": true,
+          "detail": "\"/Users/jimiljoshi/platform/extension\" ✓"
+        },
+        {
+          "label": "Context presence — analyze payload.prompt",
+          "pass": true,
+          "detail": "\"Create a hello world Node.js script\" ✓"
+        }
+      ],
+      "capturedReq": {
+        "event_type": "beforeSubmitPrompt",
+        "hook_event_name": "beforeSubmitPrompt",
+        "command": "",
+        "prompt": "Create a hello world Node.js script",
+        "file_path": "",
+        "code_snippet": "",
+        "tool_name": "",
+        "tool_input": "\"\"",
+        "agent_name": "",
+        "ide_source": "cursor",
+        "repo_name": "platform",
+        "branch_name": "CT-Brain",
+        "commit_sha": "b8e40c6c98bcbe475dbeb2e07c73985a49d90a7e",
+        "working_directory": "/Users/jimiljoshi/platform/extension",
+        "user_email": "jimil@cognitivtrust.com",
+        "conversation_id": "",
+        "model_id": "",
+        "input_tokens": null,
+        "output_tokens": null,
+        "prompt_hash": "2106f3d288d3ab91becfa61e2948272ad87ec62c01bdcb0cb2461cc71dfc476a",
+        "hook_latency_ms": 100,
+        "workspace_path": "/Users/jimiljoshi/platform/extension",
+        "generation_id": null,
+        "composer_mode": null,
+        "is_background_agent": false,
+        "transcript_path": null,
+        "cursor_version": null,
+        "context_tokens": null,
+        "context_window_size": null,
+        "context_usage_percent": null,
+        "attachments_count": null,
+        "tool_duration_ms": null,
+        "tool_output_summary": null,
+        "stop_status": null,
+        "loop_count": null,
+        "session_reason": null,
+        "session_duration_ms": null,
+        "subagent_type": null,
+        "modified_files": [],
+        "exit_code": null
+      },
+      "timedOut": false
+    }
+  ]
+}

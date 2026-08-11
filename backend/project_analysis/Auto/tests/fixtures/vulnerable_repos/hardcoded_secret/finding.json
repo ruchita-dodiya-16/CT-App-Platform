@@ -1,0 +1,22 @@
+{
+  "id": "vuln-hardcoded-secret-001",
+  "title": "Hardcoded API key in auth module",
+  "threat_description": "API key hardcoded directly in source code",
+  "categories": ["secrets_management"],
+  "archetype": "runtime_exposure_mismatch",
+  "severity": "high",
+  "confidence": 0.95,
+  "locations": [
+    {
+      "repo": "test-org/vuln-repo",
+      "file": "test-org/vuln-repo/codebase/auth.py",
+      "lines": "4-4",
+      "role": "sink"
+    }
+  ],
+  "evidence": "API_KEY = 'sk-hardcoded-secret-abc123-test-value'",
+  "attack": {"entry": "code access", "path": ["read file"], "sink": "API_KEY"},
+  "exploit": "Attacker reads source code and extracts API key",
+  "impact": "Full API access with stolen credential",
+  "fix": "Replace hardcoded value with os.getenv('API_KEY', '')"
+}

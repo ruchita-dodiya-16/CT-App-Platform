@@ -1,0 +1,208 @@
+# Pre-commit hooks configuration
+# Install: pip install pre-commit
+# Setup:   pre-commit install && pre-commit install --hook-type pre-push
+# Run manually: pre-commit run --all-files
+#
+# Staged breakdown:
+#   commit  → fast checks (lint, format, security, hygiene)
+#   push    → slow checks (build, test) — mirrors CI gates exactly
+#
+# CI alignment:
+#   backend  → ruff check . (matches cicd.yml test-backend)
+#   frontend → npm run lint + npm run build (matches cicd.yml test-frontend)
+#   mcp-gateway → npm run lint + npm run build (matches cicd.yml test-mcp-gateway)
+
+default_stages: [pre-commit]
+
+repos:
+  # ── General file hygiene ────────────────────────────────────────────────────
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.5.0
+    hooks:
+      - id: trailing-whitespace
+        name: Trim trailing whitespace
+      - id: end-of-file-fixer
+        name: Fix end of files
+      - id: check-yaml
+        name: Check YAML syntax
+        # mkdocs.yml uses !!python/name: tags (Material emoji, pymdownx, etc.)
+        args: ['--unsafe']
+      - id: check-json
+        name: Check JSON syntax
+      - id: check-added-large-files
+        name: Check for large files
+        args: ['--maxkb=1000']
+      - id: check-merge-conflict
+        name: Check for merge conflicts
+      - id: mixed-line-ending
+        name: Fix mixed line endings
+        args: ['--fix=lf']
+      - id: detect-private-key
+        name: Detect private keys
+      - id: check-ast
+        name: Validate Python AST
+        files: ^backend/.*\.py$
+      - id: debug-statements
+        name: Detect Python debug statements (pdb / breakpoint)
+        files: ^backend/.*\.py$
+      - id: no-commit-to-branch
+        name: Protect main, develop, main-v2, develop-v2 and local-develop-v2 branches
+        args: ['--branch', 'main', '--branch', 'develop', '--branch', 'main-v2', '--branch', 'develop-v2', '--branch', 'local-develop-v2']
+
+  # ── Python: Ruff — lint + format (replaces black + flake8 + isort) ─────────
+  # Mirrors CI: `ruff check .`  (cicd.yml → test-backend → "Lint (ruff)")
+  # ruff version is pinned in requirements-test.txt (ruff~=0.15.10) — keep in sync.
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.15.10
+    hooks:
+      - id: ruff
+        name: "Backend: Ruff auto-fix staged files"
+        files: ^backend/.*\.py$
+        args: ['--fix']
+      - id: ruff
+        name: "Backend: Ruff lint check staged files (block on unfixed errors)"
+        files: ^backend/.*\.py$
+        # No --fix: this pass is read-only so any remaining error blocks the commit.
+      - id: ruff-format
+        name: "Backend: Ruff format staged files"
+        files: ^backend/.*\.py$
+
+  # ── Python security ─────────────────────────────────────────────────────────
+  - repo: https://github.com/PyCQA/bandit
+    rev: 1.7.6
+    hooks:
+      - id: bandit
+        name: Security check Python code
+        files: ^backend/.*\.py$
+        args: ['-ll', '-i', '--skip', 'B201']
+
+  # ── Python quality (blanket noqa, mock methods, eval, log.warn) ─────────────
+  - repo: https://github.com/pre-commit/pygrep-hooks
+    rev: v1.10.0
+    hooks:
+      - id: python-check-blanket-noqa
+        name: Check for blanket noqa
+        files: ^backend/.*\.py$
+      - id: python-check-mock-methods
+        name: Check mock methods
+        files: ^backend/.*\.py$
+      - id: python-no-eval
+        name: Check for eval usage
+        files: ^backend/.*\.py$
+      - id: python-no-log-warn
+        name: Check for log.warn usage
+        files: ^backend/.*\.py$
+
+  # ── YAML linting ─────────────────────────────────────────────────────────────
+  # Config: .yamllint.yml. The upstream yamllint CLI opens files without an
+  # encoding (locale / cp1252 on Windows), which crashes on UTF-8 YAML; we run
+  # scripts/yamllint_precommit.py instead (see repo: local → yamllint-utf8).
+
+  # ── Frontend + MCP Gateway + dev-level extras (local hooks) ─────────────────
+  # All entry points mirror the exact commands run in cicd.yml.
+  - repo: local
+    hooks:
+      - id: yamllint-utf8
+        name: Lint YAML files
+        language: python
+        additional_dependencies: ['yamllint==1.33.0']
+        entry: python
+        args:
+          - scripts/yamllint_precommit.py
+          - --format
+          - parsable
+          - -c
+          - .yamllint.yml
+        types: [file, yaml]
+        exclude: ^user_codebase/
+
+      # ── Frontend ─────────────────────────────────────────────────────────────
+      - id: frontend-lint-fix
+        name: "Frontend: ESLint auto-fix staged files"
+        language: system
+        entry: npm run lint:fix --prefix frontend
+        files: ^frontend/src/.*\.(js|jsx|ts|tsx)$
+        pass_filenames: false
+
+      - id: frontend-lint
+        name: "Frontend: ESLint lint check staged files (block on unfixed errors)"
+        language: system
+        entry: npm run lint --prefix frontend
+        files: ^frontend/src/.*\.(js|jsx|ts|tsx)$
+        pass_filenames: false
+
+      - id: frontend-build
+        name: "Frontend: Vite build check (mirrors CI npm run build)"
+        language: system
+        entry: npm run build --prefix frontend
+        files: ^frontend/(src/.*\.(js|jsx|ts|tsx|css)|index\.html|vite\.config\.(js|ts))$
+        pass_filenames: false
+        stages: [pre-push]
+
+      - id: frontend-test
+        name: "Frontend: Vitest unit tests (dev-level gate)"
+        language: system
+        entry: npm run test --prefix frontend
+        files: ^frontend/src/.*\.(js|jsx|ts|tsx)$
+        pass_filenames: false
+        stages: [pre-push]
+
+      # ── MCP Gateway ──────────────────────────────────────────────────────────
+      - id: mcp-gateway-lint
+        name: "MCP Gateway: ESLint (mirrors CI npm run lint)"
+        language: system
+        entry: npm run lint --prefix mcp-gateway
+        files: ^mcp-gateway/src/.*\.(ts|js)$
+        pass_filenames: false
+
+      - id: mcp-gateway-build
+        name: "MCP Gateway: TypeScript build (mirrors CI npm run build)"
+        language: system
+        entry: npm run build --prefix mcp-gateway
+        files: ^mcp-gateway/(src/.*\.(ts|js)|tsconfig\.json)$
+        pass_filenames: false
+        stages: [pre-push]
+
+      # ── Backend: full-tree Ruff check at push time (mirrors CI exactly) ─────
+      - id: backend-ruff-full
+        name: "Backend: Ruff lint — full tree (mirrors CI ruff check .)"
+        # language: python lets pre-commit manage an isolated virtualenv with the
+        # exact ruff version, so this hook never drifts from the pre-commit hooks above.
+        language: python
+        additional_dependencies: ['ruff==0.15.10']
+        entry: ruff
+        args: ['check', 'backend/']
+        pass_filenames: false
+        stages: [pre-push]
+
+      # ── Dev-level extras ─────────────────────────────────────────────────────
+      - id: no-console-log
+        name: "Dev: Detect console.log / debugger statements"
+        language: pygrep
+        entry: '(console\.(log|debug)\(|debugger;)'
+        files: ^(frontend|mcp-gateway)/src/.*\.(js|jsx|ts|tsx)$
+        exclude: '\.(test|spec)\.(js|jsx|ts|tsx)$'
+
+      - id: no-hardcoded-secrets
+        name: "Dev: Detect hardcoded API keys / tokens"
+        language: pygrep
+        entry: '(?i)(api_key|apikey|secret_key|jwt_secret|password|access_token)\s*=\s*["\x27][a-zA-Z0-9_\-]{10,}'
+        files: ^(backend|frontend|mcp-gateway)/(src/|.*)\.(py|js|jsx|ts|tsx)$
+        exclude: '(test_|\.test\.|\.spec\.|conftest|_harness|/fixtures/)'
+
+# ── Global excludes ───────────────────────────────────────────────────────────
+exclude: |
+  (?x)^(
+    .*\.min\.(js|css)|
+    node_modules/|
+    dist/|
+    build/|
+    __pycache__/|
+    \.git/|
+    \.pytest_cache/|
+    \.mypy_cache/|
+    alembic/versions/.*\.py|
+    frontend/dist/|
+    backend/venv/|
+    backend/\.venv/
+  )$

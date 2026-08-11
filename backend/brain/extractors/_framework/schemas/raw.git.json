@@ -1,0 +1,54 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://cognitivtrust.com/brain/schemas/envelope/raw.git.json",
+  "title": "raw.git envelope",
+  "description": "GitHub / GitLab / ADO-git webhook envelopes, normalised by version_control plugins.",
+  "allOf": [
+    { "$ref": "./_base.json" },
+    {
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "pr_open",
+            "pr_update",
+            "pr_review",
+            "pr_merge",
+            "pull_request_opened",
+            "pull_request_closed",
+            "pull_request_review",
+            "code_scanning_alert",
+            "secret_scanning_alert",
+            "dependabot_alert",
+            "workflow_run",
+            "workflow_job",
+            "check_run",
+            "check_suite",
+            "deployment",
+            "deployment_status",
+            "release",
+            "push",
+            "ci",
+            "ci.completed",
+            "deployment.created",
+            "deployment.success",
+            "deployment.failure",
+            "release.published",
+            "release.created"
+          ]
+        },
+        "pull_request": { "type": ["object", "null"] },
+        "review": { "type": ["object", "null"] },
+        "alert": { "type": ["object", "null"] },
+        "files": { "type": "array" },
+        "diff": { "type": "string" },
+        "head_sha": { "type": ["string", "null"] },
+        "commit_sha": { "type": ["string", "null"] },
+        "workflow_run": { "type": ["object", "null"] },
+        "deployment": { "type": ["object", "null"] },
+        "deployment_status": { "type": ["object", "null"] },
+        "release": { "type": ["object", "null"] }
+      }
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "change_spine_002",
+  "bucket": "change_spine",
+  "strategy": "change_view",
+  "input": {
+    "org_id": 1,
+    "change_id": "chg_8a30"
+  },
+  "expectations": {
+    "must_cite_atom_ids": ["intent:secure_intent_8a30", "decision:rev_8a30_43"],
+    "min_precision_at_10": 0.9,
+    "max_latency_ms_p95": 250
+  },
+  "tags": ["change-view"]
+}

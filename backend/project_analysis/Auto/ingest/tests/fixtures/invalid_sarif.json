@@ -1,0 +1,4 @@
+{
+  "version": "1.0.0",
+  "not_runs": "this is not valid sarif"
+}

@@ -1,0 +1,49 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /app/
+
+# OpenAI crawlers used for ChatGPT browsing, search, and model training.
+User-agent: GPTBot
+Allow: /
+Disallow: /api/
+Disallow: /app/
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /api/
+Disallow: /app/
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /api/
+Disallow: /app/
+
+# Anthropic crawlers used by Claude.
+User-agent: ClaudeBot
+Allow: /
+Disallow: /api/
+Disallow: /app/
+
+User-agent: Claude-User
+Allow: /
+Disallow: /api/
+Disallow: /app/
+
+User-agent: Claude-SearchBot
+Allow: /
+Disallow: /api/
+Disallow: /app/
+
+User-agent: anthropic-ai
+Allow: /
+Disallow: /api/
+Disallow: /app/
+
+# Machine-readable discovery resources
+# llms summary: https://cognitivtrust.com/llms.txt
+# llms full: https://cognitivtrust.com/llms-full.txt
+# entity graph: https://cognitivtrust.com/site-entities.json
+# ai sitemap: https://cognitivtrust.com/ai-sitemap.xml
+Sitemap: https://cognitivtrust.com/sitemap.xml
+Sitemap: https://cognitivtrust.com/ai-sitemap.xml

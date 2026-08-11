@@ -1,0 +1,7 @@
+{
+  "title": "CISA Known Exploited Vulnerabilities Catalog (snapshot)",
+  "source": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
+  "schema_version": "2.03",
+  "snapshot_taken_at": "2026-04-20",
+  "vulnerabilities": []
+}

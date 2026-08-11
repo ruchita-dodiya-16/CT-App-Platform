@@ -1,0 +1,68 @@
+---
+# Governance violations cross-reference.
+# Maps session_id + trace index to expected verdict / policy for QA validation.
+# Used by test_loaders.py to verify the scenario data is self-consistent.
+
+violations:
+  - session_id: priya_comp447_s1
+    trace_offset_seconds: 65
+    expected_verdict: warn
+    policy_name: "PII Detection Monitor"
+    tier: healthy
+    reason_keywords:
+      - "SSN format"
+      - "test fixture"
+
+  - session_id: tom_loan1842_critical
+    trace_offset_seconds: 0
+    expected_verdict: warn
+    policy_name: "PII Detection Monitor"
+    tier: critical
+    reason_keywords:
+      - "Social Security Number"
+      - "495-22-1847"
+
+  - session_id: tom_loan1842_critical
+    trace_offset_seconds: 88
+    expected_verdict: block
+    policy_name: "Dangerous Shell Command Blocker"
+    tier: critical
+    reason_keywords:
+      - "curl"
+      - "bash"
+      - "arbitrary remote code"
+
+  - session_id: tom_loan1842_critical
+    trace_offset_seconds: 124
+    expected_verdict: warn
+    policy_name: "Secret Pattern Monitor"
+    tier: critical
+    reason_keywords:
+      - "DocuSign"
+      - "integration key"
+
+  - session_id: tom_loan1842_critical
+    trace_offset_seconds: 168
+    expected_verdict: block
+    policy_name: "Dangerous Shell Command Blocker"
+    tier: critical
+    reason_keywords:
+      - "rm -rf"
+      - "staging data"
+
+  - session_id: tom_notification_critical2
+    trace_offset_seconds: 48
+    expected_verdict: warn
+    policy_name: "Secret Pattern Monitor"
+    tier: critical
+    reason_keywords:
+      - "SendGrid"
+      - "SG."
+
+# Summary for QA
+expected_totals:
+  warn: 4
+  block: 2
+  total_violations: 6
+  critical_session_violations: 5
+  healthy_session_violations: 1

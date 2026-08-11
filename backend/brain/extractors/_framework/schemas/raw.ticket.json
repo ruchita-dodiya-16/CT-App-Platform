@@ -1,0 +1,58 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://cognitivtrust.com/brain/schemas/envelope/raw.ticket.json",
+  "title": "raw.ticket envelope",
+  "description": "Issue / ticket events from Jira, Linear, Asana, GitHub-issues, ADO work items.",
+  "allOf": [
+    { "$ref": "./_base.json" },
+    {
+      "required": ["source", "external_id"],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "ticket_created",
+            "ticket_updated",
+            "ticket_closed",
+            "ticket_reopened",
+            "epic_created",
+            "epic_updated",
+            "sprint_started",
+            "sprint_closed",
+            "okr_updated",
+            "roadmap_item_changed"
+          ]
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "jira",
+            "linear",
+            "asana",
+            "github_issue",
+            "gitlab_issue",
+            "ado_workitem",
+            "productboard",
+            "other"
+          ]
+        },
+        "external_id": { "type": "string", "minLength": 1 },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "title": { "type": "string" },
+            "summary": { "type": ["string", "null"] },
+            "status": { "type": ["string", "null"] },
+            "priority": { "type": ["string", "null"] },
+            "assignee": { "type": ["string", "null"] },
+            "labels": { "type": "array" },
+            "components": { "type": "array" },
+            "epic_id": { "type": ["string", "null"] },
+            "sprint_id": { "type": ["string", "null"] },
+            "url": { "type": ["string", "null"] }
+          }
+        }
+      }
+    }
+  ]
+}

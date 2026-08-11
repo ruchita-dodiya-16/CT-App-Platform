@@ -1,0 +1,133 @@
+---
+# Session: Marcus Johnson — LOAN-1842 — document vault hash verification tests
+# Tier: HEALTHY
+# Story: Marcus adds integration tests for the document store, linking to
+#        Sarah's verification logic.  Uses cheap haiku for boilerplate.
+
+id: marcus_loan1842_s1
+conversation_id: "a1b2c3d4-0002-5678-9abc-def123456702"
+developer_id: marcus_johnson
+repo_id: document_vault_svc
+tier: healthy
+initiative_key: LOAN-1842
+feature_tag: LOAN-1842
+branch_name: "feat/LOAN-1842-doc-verification-pipeline"
+model_id: "claude-haiku-3-5"
+ide_source: cursor
+composer_mode: agent
+started_at: "2026-05-06T10:22:00"   # Tuesday, ~21 days ago
+
+dominant_intent: test_writing
+work_category: testing
+work_summary: "Integration tests for hash_verification.py in document-vault-svc"
+effectiveness_score: 0.88
+context_compactions: 0
+subagent_count: 0
+end_reason: completed
+
+code_attributions:
+  - file_path: "src/vault/hash_verification.py"
+    start_line: 1
+    end_line: 43
+    ai_line_count: 38
+    total_line_count: 43
+    survival_30d: true
+    survival_60d: true
+  - file_path: "tests/test_hash_verification.py"
+    start_line: 1
+    end_line: 91
+    ai_line_count: 79
+    total_line_count: 91
+    survival_30d: true
+
+expected_dashboard_signals:
+  - "test_writing intent visible on LOAN-1842 initiative"
+  - "claude-haiku-3-5 low cost visible in model breakdown"
+  - "High acceptance rate"
+
+traces:
+  - event_type: beforeSubmitPrompt
+    verdict: allow
+    offset_seconds: 0
+    prompt_intent: test_writing
+    prompt_complexity: medium
+    intent_confidence: 0.91
+    input_tokens: null
+    output_tokens: null
+    prompt_text: >
+      Add integration tests for hash_verification.py in document-vault-svc.
+      Cover: (1) successful verification with matching SHA-256, (2) tamper
+      detection with wrong hash, (3) missing document returns 404, (4) large
+      TIFF streaming doesn't OOM.  Mock AsyncS3Client with fixtures.
+    pr_phase: pre_pr
+
+  - event_type: afterAgentResponse
+    verdict: allow
+    offset_seconds: 12
+    model_id: "claude-haiku-3-5"
+    input_tokens: 2241
+    output_tokens: 987
+    prompt_intent: test_writing
+    hook_latency_ms: 5
+    stop_status: thinking
+    loop_count: 1
+    context_usage_pct: 8.7
+    context_tokens: 17400
+    pr_phase: pre_pr
+
+  - event_type: PostToolUse
+    verdict: allow
+    offset_seconds: 28
+    model_id: "claude-haiku-3-5"
+    input_tokens: 1340
+    output_tokens: 1102
+    tool_duration_ms: 201
+    tool_output_summary: "write_file: src/vault/hash_verification.py (43 lines)"
+    modified_files_count: 1
+    pr_phase: pre_pr
+
+  - event_type: PostToolUse
+    verdict: allow
+    offset_seconds: 48
+    model_id: "claude-haiku-3-5"
+    input_tokens: 1560
+    output_tokens: 1889
+    tool_duration_ms: 244
+    tool_output_summary: "write_file: tests/test_hash_verification.py (91 lines)"
+    modified_files_count: 1
+    pr_phase: pre_pr
+
+  - event_type: afterFileEdit
+    verdict: allow
+    offset_seconds: 62
+    model_id: "claude-haiku-3-5"
+    input_tokens: 380
+    output_tokens: 64
+    modified_files_count: 1
+    pr_phase: pre_pr
+
+  - event_type: beforeShellExecution
+    verdict: allow
+    offset_seconds: 74
+    tool_output_summary: "pytest tests/test_hash_verification.py -v --tb=short"
+    pr_phase: pre_pr
+
+  - event_type: afterShellExecution
+    verdict: allow
+    offset_seconds: 101
+    exit_code: 0
+    tool_duration_ms: 2710
+    tool_output_summary: "8 passed, 0 failed in 2.71s"
+    pr_phase: pre_pr
+
+  - event_type: afterAgentResponse
+    verdict: allow
+    offset_seconds: 118
+    model_id: "claude-haiku-3-5"
+    input_tokens: 680
+    output_tokens: 218
+    generation_outcome: accepted
+    stop_status: complete
+    loop_count: 2
+    context_usage_pct: 11.1
+    pr_phase: pre_pr

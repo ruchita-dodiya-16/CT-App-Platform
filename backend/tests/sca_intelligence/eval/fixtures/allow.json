@@ -1,0 +1,16 @@
+{
+    "verdict": "allow",
+    "summary": "All dependencies are safe.",
+    "blocked_packages": [],
+    "risky_packages": [],
+    "safer_versions": [],
+    "safer_alternatives": [],
+    "reasons": [],
+    "metadata": {
+        "checked_at": "2026-05-04T12:00:00Z",
+        "engine_version": "sca-v1",
+        "data_sources": ["cache"],
+        "cache_hit": true,
+        "engine_capabilities": []
+    }
+}

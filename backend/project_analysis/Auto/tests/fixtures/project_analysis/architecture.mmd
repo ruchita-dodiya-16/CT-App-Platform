@@ -1,0 +1,14 @@
+flowchart TD
+  subgraph frontend ["Frontend"]
+    UI["Web UI"]
+  end
+  subgraph backend ["Backend API"]
+    API["FastAPI Server"]
+    Auth["Auth Module"]
+  end
+  subgraph storage ["Storage"]
+    DB["PostgreSQL"]
+  end
+  UI --> API
+  API --> Auth
+  API --> DB

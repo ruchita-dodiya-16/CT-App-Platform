@@ -1,0 +1,83 @@
+[
+  {
+    "name": "Block destructive shell commands",
+    "description": "Emergency blocklist for universally dangerous shell patterns.",
+    "mode": "enforce",
+    "priority": 200,
+    "is_active": true,
+    "rules": [
+      {
+        "target": "command",
+        "pattern": "rm\\s+-rf\\s+/",
+        "severity": "critical",
+        "message": "Destructive root filesystem deletion is blocked."
+      },
+      {
+        "target": "command",
+        "pattern": "curl\\s+.*\\|\\s*(ba)?sh",
+        "severity": "critical",
+        "message": "Piping remote scripts directly to a shell is blocked."
+      }
+    ]
+  },
+  {
+    "name": "Encryption Key Rotation",
+    "description": "Security-sensitive encryption changes must include key identifiers, rotation windows, and integrity verification.",
+    "mode": "enforce",
+    "priority": 100,
+    "is_active": true,
+    "rules": [
+      {
+        "target": "file_path",
+        "pattern": "src/enote/.*(encryptor|key_manager).*\\.py",
+        "severity": "high",
+        "message": "Encryption changes require key rotation metadata and integrity verification."
+      }
+    ]
+  },
+  {
+    "name": "Human Review Required for Security Changes",
+    "description": "Security-sensitive signing and encryption changes require explicit human review before merge.",
+    "mode": "enforce",
+    "priority": 90,
+    "is_active": true,
+    "rules": [
+      {
+        "target": "file_path",
+        "pattern": "src/(security/signing|enote/.*)\\.py",
+        "severity": "high",
+        "message": "Security-sensitive changes require human review evidence."
+      }
+    ]
+  },
+  {
+    "name": "Audit Trail for Sensitive Operations",
+    "description": "Encryption operations should produce audit records with actor, request, document, and key metadata.",
+    "mode": "monitor",
+    "priority": 80,
+    "is_active": true,
+    "rules": [
+      {
+        "target": "file_path",
+        "pattern": "src/enote/(audit|rate_limiter)\\.py",
+        "severity": "medium",
+        "message": "Sensitive encryption operations should include audit and abuse-prevention controls."
+      }
+    ]
+  },
+  {
+    "name": "Secrets in source code",
+    "description": "Discourage hard-coded credentials in application source (monitor mode for safe demo rollout).",
+    "mode": "monitor",
+    "priority": 70,
+    "is_active": true,
+    "rules": [
+      {
+        "target": "code_snippet",
+        "pattern": "(api[_-]?key|password|secret)\\s*=\\s*['\"][^'\"]+['\"]",
+        "severity": "high",
+        "message": "Possible hard-coded secret detected — use environment variables or a secrets manager."
+      }
+    ]
+  }
+]

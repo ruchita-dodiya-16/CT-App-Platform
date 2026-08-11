@@ -1,0 +1,37 @@
+[run]
+source = services,api,core,tasks,database,utils
+omit =
+    */tests/*
+    */migrations/*
+    */__pycache__/*
+    # External-heavy adapters with no practical unit-test path
+    services/azuredevops_service.py
+    services/scm_providers.py
+    # Zero-logic files: empty or re-export-only __init__ modules
+    api/__init__.py
+    api/v1/__init__.py
+    api/v1/routes/__init__.py
+    api/v1/schemas/__init__.py
+    core/__init__.py
+    core/events/__init__.py
+    database/__init__.py
+    database/repositories/__init__.py
+    services/__init__.py
+    services/governance/__init__.py
+    tasks/__init__.py
+    utils/__init__.py
+    # Pure Pydantic schema declarations (no branching logic)
+    api/v1/schemas/auth.py
+    api/v1/schemas/common.py
+    api/v1/schemas/governance.py
+    api/v1/schemas/organization.py
+    # Protocol / type declaration only
+    core/events/contract.py
+
+[report]
+precision = 2
+show_missing = True
+skip_covered = False
+
+[html]
+directory = htmlcov

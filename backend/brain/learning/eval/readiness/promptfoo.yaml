@@ -1,0 +1,6 @@
+description: readiness explanation eval
+prompts:
+  - backend/brain/assembler/brain_assembler/prompts/readiness_explain.md
+providers:
+  - id: openai:chat
+tests: []

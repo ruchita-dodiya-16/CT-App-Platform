@@ -1,0 +1,65 @@
+# Production overrides — use CloudSQL proxy instead of local PostgreSQL.
+#
+# Usage (profile required so local dev never starts this by accident):
+#   export COMPOSE_PROFILES=prod
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#   # or: docker compose --profile prod -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+# The `prod` profile gates `cloudsql-proxy`. If `docker-compose.prod.yml` is
+# merged with `docker-compose.dev.yml` (e.g. wrong COMPOSE_FILE), the proxy
+# stays off and the app uses the local `postgres` service from dev.yml.
+#
+# This file:
+#   1. Adds cloudsql-proxy as the database backend (profile: prod)
+#   2. Points backend/celery DB_HOST at cloudsql-proxy
+
+services:
+  cloudsql-proxy:
+    profiles:
+      - prod
+    image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.11.4
+    container_name: cloudsql-proxy
+    command:
+      - "--address=0.0.0.0"
+      - "--port=5432"
+      - "--credentials-file=/secrets/service-account.json"
+      - "${INSTANCE_CONNECTION_NAME}"
+    volumes:
+      - ./service-account.json:/secrets/service-account.json:ro
+    restart: unless-stopped
+    networks:
+      - appnet
+
+  frontend:
+    build:
+      args:
+        # Domain mode: frontend has its own subdomain, so no /app/ prefix needed.
+        VITE_APP_BASE_PATH: /
+
+  backend:
+    depends_on:
+      cloudsql-proxy:
+        condition: service_started
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      DB_HOST: cloudsql-proxy
+      # DATABASE_URL is intentionally omitted — database_url.py builds it from
+      # DB_HOST / DB_USER / DB_PASSWORD / DB_NAME using SQLAlchemy URL.create()
+      # which percent-encodes special characters (e.g. "@") in the password.
+      OBSERVABILITY_BACKEND: logfire
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+
+  celery-worker:
+    environment:
+      DB_HOST: cloudsql-proxy
+      OBSERVABILITY_BACKEND: logfire
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+
+  celery-beat:
+    environment:
+      DB_HOST: cloudsql-proxy
+      OBSERVABILITY_BACKEND: logfire
+      ENVIRONMENT: ${ENVIRONMENT:-production}

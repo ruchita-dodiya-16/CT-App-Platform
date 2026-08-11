@@ -1,0 +1,14 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://cognitivtrust.com/brain/schemas/envelope/raw.intel.json",
+  "title": "raw.intel envelope",
+  "description": "External intel feeds: NVD, GHSA, MITRE, EPSS, KEV, etc.",
+  "allOf": [
+    { "$ref": "./_base.json" },
+    {
+      "properties": {
+        "kind": { "type": "string" }
+      }
+    }
+  ]
+}

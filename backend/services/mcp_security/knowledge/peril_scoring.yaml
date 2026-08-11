@@ -1,0 +1,80 @@
+version: 1
+dimensions:
+  P:
+    description: "Probability of exploitation"
+    levels:
+      0:
+        definition: "Needs internal access or another compromise first."
+      1:
+        definition: "Needs elevated privilege or unusual preconditions."
+      2:
+        definition: "Needs normal authenticated access."
+      3:
+        definition: "Needs only reachable attacker input."
+  E:
+    description: "Ease of exploitation"
+    levels:
+      0:
+        definition: "Exploit path is unreachable in practice."
+      1:
+        definition: "Exploit is awkward or heavily constrained."
+      2:
+        definition: "Exploit is feasible with moderate effort."
+      3:
+        definition: "Exploit is straightforward and direct."
+  R:
+    description: "Reachability"
+    levels:
+      0:
+        definition: "Code path is effectively unreachable."
+      1:
+        definition: "Reachable only in narrow edge conditions."
+      2:
+        definition: "Reachable in normal but indirect flows."
+      3:
+        definition: "Reachable directly from common paths."
+  I:
+    description: "Impact (data/integrity)"
+    levels:
+      0:
+        definition: "No meaningful harm if triggered."
+      1:
+        definition: "Limited disclosure or low-value integrity loss."
+      2:
+        definition: "Sensitive data or material integrity impact."
+      3:
+        definition: "Critical data, auth, or workflow compromise."
+  L:
+    description: "Lateral movement / blast radius"
+    levels:
+      0:
+        definition: "Blast radius is negligible or isolated."
+      1:
+        definition: "Impact stays within one low-value scope."
+      2:
+        definition: "Impact can spread across services or data sets."
+      3:
+        definition: "Impact enables broad compromise or pivoting."
+category_modifiers:
+  broken_object_auth: { P: 3, E: 3, R: 3, I: 3, L: 1 }
+  missing_state_precondition: { P: 2, E: 2, R: 2, I: 2, L: 1 }
+  input_tampering: { P: 2, E: 2, R: 2, I: 2, L: 1 }
+  race_condition: { P: 1, E: 1, R: 2, I: 2, L: 1 }
+  workflow_bypass: { P: 2, E: 2, R: 2, I: 2, L: 1 }
+  ssrf: { P: 2, E: 2, R: 2, I: 2, L: 2 }
+  secrets_in_code: { P: 2, E: 2, R: 2, I: 3, L: 2 }
+  cors_misconfig: { P: 1, E: 1, R: 1, I: 1, L: 1 }
+  csrf_missing: { P: 1, E: 1, R: 1, I: 1, L: 0 }
+  prompt_injection: { P: 2, E: 2, R: 2, I: 2, L: 1 }
+  context_confusion: { P: 1, E: 1, R: 2, I: 2, L: 1 }
+  rate_limit_missing: { P: 1, E: 1, R: 1, I: 1, L: 0 }
+  idempotency_missing: { P: 1, E: 1, R: 1, I: 1, L: 0 }
+  insecure_logging: { P: 2, E: 1, R: 2, I: 2, L: 1 }
+  weak_crypto: { P: 2, E: 3, R: 2, I: 3, L: 2 }
+  client_trusted_calc: { P: 2, E: 2, R: 2, I: 2, L: 1 }
+context_boosts:
+  production_critical: { P: 1, E: 0, R: 1, I: 1, L: 0 }
+thresholds:
+  block: 8
+  warn: 7
+max_total: 15

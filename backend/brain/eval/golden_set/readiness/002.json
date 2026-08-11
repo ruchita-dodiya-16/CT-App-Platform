@@ -1,0 +1,25 @@
+{
+  "id": "readiness_002",
+  "bucket": "readiness",
+  "strategy": "change_view",
+  "input": {
+    "org_id": 1,
+    "change_id": "chg_8a30"
+  },
+  "expectations": {
+    "readiness_band_in": ["blocked", "warn"],
+    "readiness_components_present": [
+      "plan_check",
+      "ci",
+      "risk",
+      "human_review",
+      "precedent",
+      "rollback",
+      "antipattern",
+      "service_crit",
+      "agent_track"
+    ],
+    "max_latency_ms_p95": 250
+  },
+  "tags": ["readiness", "high-risk-change"]
+}

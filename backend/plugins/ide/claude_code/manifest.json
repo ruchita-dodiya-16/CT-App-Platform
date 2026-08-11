@@ -1,0 +1,29 @@
+{
+  "plugin_id": "claude_code",
+  "display_name": "Claude Code",
+  "description": "Anthropic Claude Code CLI with hook-based governance",
+  "category": "ide",
+  "icon_url": "/static/plugin-icons/claude_code.svg?v=2",
+  "color": "#D97706",
+  "order": 20,
+  "status": "available",
+  "capabilities": ["send_instructions", "receive_instructions", "receive_events"],
+  "credential_type": "api_key",
+  "supports_refresh": false,
+  "connect_flow": {
+    "type": "none"
+  },
+  "scopes_display": [],
+  "setup_sections": [
+    {
+      "type": "setup_guide",
+      "steps": [
+        "Open your terminal",
+        "Run the setup command below to install CognitivTrust hooks for Claude Code",
+        "Follow the prompts — the CLI writes hook entries into ~/.claude/settings.json",
+        "Restart Claude Code to activate governance hooks"
+      ],
+      "command": "npx @cognitivtrust/cognitivtrust-claude"
+    }
+  ]
+}

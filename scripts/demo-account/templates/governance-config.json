@@ -1,0 +1,12 @@
+{
+  "default_mode": "enforce",
+  "fail_open": false,
+  "blocked_commands": [
+    "rm -rf /",
+    "mkfs.",
+    "dd if=/dev/zero",
+    ":(){ :|:& };:"
+  ],
+  "verification_blocking_enabled": false,
+  "verification_block_threshold": 50
+}

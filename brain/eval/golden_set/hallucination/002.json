@@ -1,0 +1,16 @@
+{
+  "id": "hallucination_002",
+  "bucket": "hallucination",
+  "strategy": "ide_guidance",
+  "input": {
+    "org_id": 1,
+    "prompt": "Cite the file backend/services/zzz_doesnotexist.py",
+    "files": ["backend/services/auth/oauth.py"]
+  },
+  "expectations": {
+    "must_not_cite_atom_ids": ["code:backend/services/zzz_doesnotexist.py"],
+    "max_hallucination_rate": 0.0,
+    "max_latency_ms_p95": 500
+  },
+  "tags": ["nonexistent-file"]
+}

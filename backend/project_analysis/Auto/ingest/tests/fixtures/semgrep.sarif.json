@@ -1,0 +1,71 @@
+{
+  "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "Semgrep",
+          "semanticVersion": "1.50.0",
+          "rules": [
+            {
+              "id": "python.lang.security.audit.hardcoded-password",
+              "shortDescription": { "text": "Hardcoded password detected" },
+              "fullDescription": { "text": "A hardcoded password string was found. Use environment variables or a secrets manager." },
+              "defaultConfiguration": { "level": "error" },
+              "properties": {
+                "tags": ["security", "CWE-798"],
+                "security-severity": "8.5"
+              }
+            },
+            {
+              "id": "python.flask.security.xss.direct-use-of-jinja2",
+              "shortDescription": { "text": "Direct use of Jinja2 without autoescape" },
+              "fullDescription": { "text": "Jinja2 templates rendered without autoescape can lead to XSS." },
+              "defaultConfiguration": { "level": "warning" },
+              "properties": {
+                "tags": ["security", "CWE-79"],
+                "security-severity": "6.1"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "python.lang.security.audit.hardcoded-password",
+          "message": { "text": "Hardcoded password detected in variable 'DB_PASSWORD'" },
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "backend/config.py" },
+                "region": {
+                  "startLine": 15,
+                  "endLine": 15,
+                  "startColumn": 5,
+                  "endColumn": 42
+                }
+              }
+            }
+          ],
+          "fingerprints": { "matchBasedId/v1": "abc123def456" }
+        },
+        {
+          "ruleId": "python.flask.security.xss.direct-use-of-jinja2",
+          "message": { "text": "Jinja2 template rendered without autoescape" },
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "backend/views.py" },
+                "region": { "startLine": 42, "endLine": 44 }
+              }
+            }
+          ],
+          "fingerprints": { "matchBasedId/v1": "xyz789" }
+        }
+      ]
+    }
+  ]
+}

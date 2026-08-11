@@ -1,0 +1,75 @@
+{
+  "metadata": {
+    "generated_at": "2026-06-04T00:00:00Z",
+    "repositories": [{"name": "test-org/test-repo", "commit": "abc1234"}],
+    "total_findings": 3
+  },
+  "findings": [
+    {
+      "id": "raw-finding-001",
+      "title": "Hardcoded API key in authentication module",
+      "threat_description": "An API key is hardcoded directly in the source code",
+      "categories": ["secrets_management"],
+      "archetype": "runtime_exposure_mismatch",
+      "severity": "high",
+      "confidence": 0.92,
+      "locations": [
+        {
+          "repo": "test-org/test-repo",
+          "file": "test-org/test-repo/codebase/src/auth.py",
+          "lines": "10-10",
+          "role": "sink"
+        }
+      ],
+      "evidence": "API_KEY = 'sk-hardcoded-value-abc123'",
+      "attack": {"entry": "code access", "path": [], "sink": "API_KEY"},
+      "exploit": "read code",
+      "impact": "credential theft",
+      "fix": "use env var"
+    },
+    {
+      "id": "raw-finding-002",
+      "title": "Wildcard CORS",
+      "threat_description": "CORS policy allows all origins",
+      "categories": ["configuration"],
+      "archetype": "runtime_exposure_mismatch",
+      "severity": "medium",
+      "confidence": 0.85,
+      "locations": [
+        {
+          "repo": "test-org/test-repo",
+          "file": "test-org/test-repo/codebase/src/app.py",
+          "lines": "5-7",
+          "role": "sink"
+        }
+      ],
+      "evidence": "allow_origins=['*']",
+      "attack": {"entry": "XHR", "path": [], "sink": "CORS"},
+      "exploit": "CSRF",
+      "impact": "credential theft",
+      "fix": "restrict origins"
+    },
+    {
+      "id": "raw-finding-003",
+      "title": "Unverified finding that should be removed after verification",
+      "threat_description": "Low confidence finding likely to be rejected by verification",
+      "categories": ["configuration"],
+      "archetype": "runtime_exposure_mismatch",
+      "severity": "low",
+      "confidence": 0.3,
+      "locations": [
+        {
+          "repo": "test-org/test-repo",
+          "file": "test-org/test-repo/codebase/src/config.py",
+          "lines": "1-1",
+          "role": "source"
+        }
+      ],
+      "evidence": "DEBUG = True",
+      "attack": {"entry": "config read", "path": [], "sink": "debug flag"},
+      "exploit": "info disclosure",
+      "impact": "minor",
+      "fix": "disable debug in production"
+    }
+  ]
+}

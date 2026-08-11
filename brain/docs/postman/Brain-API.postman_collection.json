@@ -1,0 +1,550 @@
+{
+  "info": {
+    "_postman_id": "a1b2c3d4-brain-context-api",
+    "name": "Context Brain API (brain-api)",
+    "description": "Full surface of the Context Brain REST API (`brain-api`).\n\n**Auth:** Most `/v1/*` routes require `Authorization: Bearer <JWT>`. Set collection variable `brain_jwt` (or use the Local environment).\n\n**Mint JWT (admin, org 1):** From repo root with `brain-api` running:\n`JWT=$(bash brain/tools/print_dev_jwt.sh)`\n\n**JWT claims required:** `sub`, `org_id` (int), `role` (`admin`|`member`|`agent`|`service`), `aud`, `iss`, `exp`, `iat`. Defaults in code must match `BRAIN_JWT_*` settings (typically `cognitivtrust-platform`).\n\n**Real wiring:** Neo4j, Redis, Redpanda/Kafka, Postgres (`postgres-brain`), **brain-assembler** (HTTP). Seed demo: `make brain-seed`. Smoke: `bash brain/tools/smoke.sh`. After a real GitHub PR / analysis, run folder **12 — After PR / analysis** (set `demo_change_id` from step 12a).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "brain_base", "value": "http://localhost:18080" },
+    { "key": "brain_jwt", "value": "" },
+    { "key": "demo_change_id", "value": "chg_8a2f" },
+    { "key": "sample_atom_id", "value": "int_8a2f" },
+    { "key": "github_repo", "value": "myorg/myrepo" },
+    { "key": "github_pr", "value": "1" }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{brain_jwt}}", "type": "string" }]
+  },
+  "item": [
+    {
+      "name": "1 — Health & metrics",
+      "item": [
+        {
+          "name": "GET /health (liveness)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": "{{brain_base}}/health",
+            "description": "Process is up. **No JWT.**"
+          }
+        },
+        {
+          "name": "GET /ready (deps)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": "{{brain_base}}/ready",
+            "description": "Neo4j, Redis, Redpanda reachability. **200** if healthy, **503** if degraded. **No JWT.**"
+          }
+        },
+        {
+          "name": "GET /metrics (Prometheus)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": "{{brain_base}}/metrics",
+            "description": "Prometheus text exposition. **No JWT** (internal scrape)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "2 — Atoms (bus write + Neo4j read)",
+      "description": "**POST /v1/atoms** publishes to Redpanda topic `atoms.<type>`; extractors/linkers materialize into Neo4j. **GET** reads Neo4j with org RBAC.",
+      "item": [
+        {
+          "name": "POST /v1/atoms (emit intent)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"org_id\": 1,\n  \"type\": \"intent\",\n  \"source_system\": \"postman\",\n  \"detection_method\": \"human\",\n  \"confidence\": 1.0,\n  \"payload\": { \"task\": \"Postman test intent\", \"files_touched\": [\"README.md\"] }\n}"
+            },
+            "url": "{{brain_base}}/v1/atoms",
+            "description": "**202** with `accepted`, `topic`, audit hash. Triggers pipeline → Neo4j atoms."
+          }
+        },
+        {
+          "name": "GET /v1/atoms (list)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{brain_base}}/v1/atoms?type=intent&limit=10",
+            "description": "Org from JWT only. Optional: `type`, `change_id`, `limit`, `cursor`."
+          }
+        },
+        {
+          "name": "GET /v1/atoms/{atom_id}",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{brain_base}}/v1/atoms/{{sample_atom_id}}",
+            "description": "Single atom by id (e.g. demo `int_8a2f` after `make brain-seed`)."
+          }
+        },
+        {
+          "name": "GET /v1/atoms/{atom_id}/evidence",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{brain_base}}/v1/atoms/{{sample_atom_id}}/evidence",
+            "description": "Evidence + supersession history."
+          }
+        }
+      ]
+    },
+    {
+      "name": "3 — Query (structured Neo4j)",
+      "description": "**Structured mode** (default): safe compiled Cypher. **raw_cypher**: `role=admin` only; Cypher must contain `org_id = $org_id`.",
+      "item": [
+        {
+          "name": "POST /v1/query (structured — by change_id)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"org_id\": 1,\n  \"mode\": \"structured\",\n  \"filter\": {\n    \"change_id\": \"chg_8a2f\",\n    \"limit\": 25\n  }\n}"
+            },
+            "url": "{{brain_base}}/v1/query",
+            "description": "Returns `{ items: [{ atom: ... }], count }`."
+          }
+        },
+        {
+          "name": "POST /v1/query (structured — by type)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"org_id\": 1,\n  \"mode\": \"structured\",\n  \"filter\": {\n    \"type\": \"decision\",\n    \"limit\": 20\n  }\n}"
+            },
+            "url": "{{brain_base}}/v1/query"
+          }
+        },
+        {
+          "name": "POST /v1/query (raw_cypher — admin only)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"org_id\": 1,\n  \"mode\": \"raw_cypher\",\n  \"cypher\": \"MATCH (n:Atom) WHERE n.org_id = $org_id AND n.superseded_by IS NULL RETURN n.id AS id, n.type AS type LIMIT 10\",\n  \"params\": {}\n}"
+            },
+            "url": "{{brain_base}}/v1/query",
+            "description": "Requires JWT `role: admin`. Cypher must include org predicate for `enforce_org_id`."
+          }
+        }
+      ]
+    },
+    {
+      "name": "4 — Context (assembler)",
+      "description": "Proxies to **brain-assembler** `POST /assemble`. Strategies assemble cached context bundles (may call embedder, Neo4j, etc.).",
+      "item": [
+        {
+          "name": "POST /v1/context — ide_guidance",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"org_id\": 1,\n  \"strategy\": \"ide_guidance\",\n  \"inputs\": { \"files\": [\"backend/api/v1/routes/auth.py\"] },\n  \"timeout_ms\": 8000\n}"
+            },
+            "url": "{{brain_base}}/v1/context",
+            "description": "IDE-facing guidance. **504** if assembler times out."
+          }
+        },
+        {
+          "name": "POST /v1/context — change_view",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"org_id\": 1,\n  \"strategy\": \"change_view\",\n  \"inputs\": { \"change_id\": \"{{demo_change_id}}\" },\n  \"timeout_ms\": 8000\n}"
+            },
+            "url": "{{brain_base}}/v1/context"
+          }
+        },
+        {
+          "name": "POST /v1/context — pr_review",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"org_id\": 1,\n  \"strategy\": \"pr_review\",\n  \"inputs\": { \"repo\": \"demo/auth\", \"pr_number\": 42 },\n  \"timeout_ms\": 15000\n}"
+            },
+            "url": "{{brain_base}}/v1/context",
+            "description": "Shape depends on assembler implementation; adjust `inputs` to match your PR correlation keys."
+          }
+        },
+        {
+          "name": "POST /v1/context — agent_verify (via context)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"org_id\": 1,\n  \"strategy\": \"agent_verify\",\n  \"inputs\": {\n    \"change_id\": \"{{demo_change_id}}\",\n    \"agent\": { \"id\": \"postman-agent\", \"kind\": \"cursor\", \"version\": \"4.6\" },\n    \"proposed_action\": {\n      \"kind\": \"code_edit\",\n      \"summary\": \"test\",\n      \"files\": [\"README.md\"]\n    },\n    \"explain\": false\n  },\n  \"timeout_ms\": 5000\n}"
+            },
+            "url": "{{brain_base}}/v1/context",
+            "description": "Same strategy as `/v1/changes/{id}/verify` but direct assembler call (no Redis rate limit)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "5 — Changes (Neo4j + assembler timeline)",
+      "item": [
+        {
+          "name": "GET /v1/changes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{brain_base}}/v1/changes?limit=20",
+            "description": "Org from **JWT only**. Optional: `status`, `owner`, `band`, `cursor`."
+          }
+        },
+        {
+          "name": "GET /v1/changes/{change_id}",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{brain_base}}/v1/changes/{{demo_change_id}}",
+            "description": "Single `ChangeAtom` record (readiness fields, payload)."
+          }
+        },
+        {
+          "name": "GET /v1/changes/{change_id}/graph",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{brain_base}}/v1/changes/{{demo_change_id}}/graph?limit=120",
+            "description": "Nodes + edges for graph UIs (relationship neighborhood + `CHANGE_SCOPE` edges for same `change_id`)."
+          }
+        },
+        {
+          "name": "GET /v1/changes/{change_id}/timeline",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{brain_base}}/v1/changes/{{demo_change_id}}/timeline",
+            "description": "Assembler `change_view` with timeline inputs. **504** if assembler slow."
+          }
+        },
+        {
+          "name": "POST /v1/changes/{change_id}/verify",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"agent\": {\n    \"id\": \"postman-verify-agent\",\n    \"kind\": \"cursor\",\n    \"version\": \"4.6\",\n    \"human_in_the_loop\": false\n  },\n  \"proposed_action\": {\n    \"kind\": \"code_edit\",\n    \"summary\": \"Tighten session handling\",\n    \"files\": [\"backend/api/v1/routes/auth.py\"]\n  }\n}"
+            },
+            "url": "{{brain_base}}/v1/changes/{{demo_change_id}}/verify",
+            "description": "Redis rate limit per (org, agent_id). Optional query `?explain=true` (slower). Audited."
+          }
+        },
+        {
+          "name": "POST /v1/changes/{change_id}/verify?explain=true",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"agent\": { \"id\": \"postman-verify-agent-2\", \"kind\": \"cursor\", \"version\": \"4.6\" },\n  \"proposed_action\": { \"kind\": \"code_edit\", \"summary\": \"Explain path\", \"files\": [\"README.md\"] }\n}"
+            },
+            "url": "{{brain_base}}/v1/changes/{{demo_change_id}}/verify?explain=true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "6 — Decisions & agent-actions",
+      "item": [
+        {
+          "name": "GET /v1/decisions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{brain_base}}/v1/decisions?change_id={{demo_change_id}}&limit=20",
+            "description": "Decision ledger from Neo4j. Filters: `service`, `topic`, `actor`, `repo`, `change_id`, `since_iso`, `limit`."
+          }
+        },
+        {
+          "name": "GET /v1/agent-actions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{brain_base}}/v1/agent-actions?org=1&since=90d&limit=50",
+            "description": "Changes linked to `AgentAtom` via `PRODUCED_BY_AGENT`. `since` can be ISO or `90d`. Optional `human_review=true|false`."
+          }
+        }
+      ]
+    },
+    {
+      "name": "7 — Feedback (bus)",
+      "item": [
+        {
+          "name": "POST /v1/feedback",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"org_id\": 1,\n  \"target_atom_id\": \"{{sample_atom_id}}\",\n  \"change_id\": \"{{demo_change_id}}\",\n  \"surface\": \"api\",\n  \"verdict\": \"useful\",\n  \"weight\": 1.0,\n  \"comment\": \"Postman feedback test\"\n}"
+            },
+            "url": "{{brain_base}}/v1/feedback",
+            "description": "**202** — emits to `atoms.feedback` topic; ULID `feedback_id` returned."
+          }
+        }
+      ]
+    },
+    {
+      "name": "8 — Prewarm (bus → assembler cache)",
+      "item": [
+        {
+          "name": "POST /v1/prewarm/pr/{pr_id}",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"org_id\": 1,\n  \"repo\": \"demo/auth\",\n  \"change_id\": \"{{demo_change_id}}\"\n}"
+            },
+            "url": "{{brain_base}}/v1/prewarm/pr/42",
+            "description": "**202** — publishes to `brain.prewarm` for assembler to warm `pr_review` / `change_view` caches."
+          }
+        }
+      ]
+    },
+    {
+      "name": "9 — Review queue (postgres-brain)",
+      "item": [
+        {
+          "name": "GET /v1/review-queue",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{brain_base}}/v1/review-queue?org_id=1&status=pending&limit=50",
+            "description": "Human triage queue. `org_id` query optional for admin; else JWT org."
+          }
+        },
+        {
+          "name": "POST /v1/review-queue/{atom_id}/decide",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"org_id\": 1,\n  \"status\": \"confirmed\",\n  \"reviewer\": \"postman-tester\"\n}"
+            },
+            "url": "{{brain_base}}/v1/review-queue/dec_1_pr_demo%2Fauth_42/decide",
+            "description": "URL-encode `atom_id` if it contains `/` → `%2F`. Use real `atom_id` from GET. **404** if row missing."
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 — Admin connectors (postgres-brain)",
+      "description": "**Requires JWT `role: admin`.** YAML field in JSON is `yaml` (maps to server `yaml_text`).",
+      "item": [
+        {
+          "name": "GET /v1/admin/connectors",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{brain_base}}/v1/admin/connectors?org_id=1"
+          }
+        },
+        {
+          "name": "POST /v1/admin/connectors (upload YAML)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"org_id\": 1,\n  \"config_id\": \"postman_test_connector\",\n  \"yaml\": \"config_id: postman_test_connector\\norg_id: 1\\ntransport: webhook\\nmode: dry_run\\natom_type: discussion\\nevent_kind: demo_ping\\nrecords_path: \\\"$\\\"\\nfield_map:\\n  id: \\\"$.id\\\"\\n  payload.title: \\\"$.title\\\"\\n\",\n  \"mode\": \"dry_run\"\n}"
+            },
+            "url": "{{brain_base}}/v1/admin/connectors"
+          }
+        },
+        {
+          "name": "POST /v1/admin/connectors/{config_id}/promote",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"org_id\": 1\n}" },
+            "url": "{{brain_base}}/v1/admin/connectors/postman_test_connector/promote",
+            "description": "Sets connector **live** in DB. Use a `config_id` that exists (or run upload first)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 — OpenAPI",
+      "item": [
+        {
+          "name": "GET /docs (Swagger UI)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": "{{brain_base}}/docs",
+            "description": "Interactive FastAPI docs for live schema."
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 — After PR / analysis (run in order)",
+      "description": "**Before you run:** Set `brain_jwt` (JWT `org_id` must match your CognitivTrust org). Set `demo_change_id` to the value from your PR body `<!-- change-id: YOUR_ID -->`, or copy the newest `id` from response of step **12a**. Optionally set `github_repo` (e.g. `myorg/myrepo`) and `github_pr` (number) for step **12j**.",
+      "item": [
+        {
+          "name": "12a — GET /v1/changes (discover change id)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{brain_base}}/v1/changes?limit=30",
+            "description": "Find the Change for your PR: match `id` / title / `payload` to your work. Copy into collection/env var **`demo_change_id`**, then run the requests below."
+          }
+        },
+        {
+          "name": "12b — GET /v1/changes/{change_id} (detail)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{brain_base}}/v1/changes/{{demo_change_id}}",
+            "description": "Single change: readiness, status, counts. **404** → wrong `demo_change_id` or wrong JWT `org_id`."
+          }
+        },
+        {
+          "name": "12c — POST /v1/query (atoms for this change)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"org_id\": 1,\n  \"mode\": \"structured\",\n  \"filter\": {\n    \"change_id\": \"{{demo_change_id}}\",\n    \"limit\": 50\n  }\n}"
+            },
+            "url": "{{brain_base}}/v1/query",
+            "description": "All atoms in Neo4j tied to this `change_id`. Expect `code`, `review`, `merge`, `decision`, etc. after GitHub PR activity."
+          }
+        },
+        {
+          "name": "12d — GET /v1/atoms?change_id=… (alternate list)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{brain_base}}/v1/atoms?change_id={{demo_change_id}}&limit=50",
+            "description": "Same facts as 12c, different shape (`items[]` atoms). Pick one `id` for feedback → set **`sample_atom_id`**."
+          }
+        },
+        {
+          "name": "12e — GET /v1/changes/{change_id}/graph",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{brain_base}}/v1/changes/{{demo_change_id}}/graph?limit=120",
+            "description": "`nodes` + `edges` for graph UI."
+          }
+        },
+        {
+          "name": "12f — GET /v1/changes/{change_id}/timeline",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{brain_base}}/v1/changes/{{demo_change_id}}/timeline",
+            "description": "Assembler **change_view** bundle (timeline + readiness narrative). **504** = assembler timeout; 12c/12d still valid."
+          }
+        },
+        {
+          "name": "12g — GET /v1/decisions?change_id=…",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{brain_base}}/v1/decisions?change_id={{demo_change_id}}&limit=30",
+            "description": "Decision ledger rows for this change."
+          }
+        },
+        {
+          "name": "12h — GET /v1/agent-actions (recent)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{brain_base}}/v1/agent-actions?org=1&since=7d&limit=30",
+            "description": "Agent-touched changes in last 7 days. May or may not include this PR depending on graph links."
+          }
+        },
+        {
+          "name": "12i — POST /v1/context (change_view)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"org_id\": 1,\n  \"strategy\": \"change_view\",\n  \"inputs\": { \"change_id\": \"{{demo_change_id}}\" },\n  \"timeout_ms\": 15000\n}"
+            },
+            "url": "{{brain_base}}/v1/context",
+            "description": "Same strategy as timeline but via `/context` (useful to compare payloads)."
+          }
+        },
+        {
+          "name": "12j — POST /v1/context (pr_review) — edit repo + PR#",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"org_id\": 1,\n  \"strategy\": \"pr_review\",\n  \"inputs\": {\n    \"repo\": \"{{github_repo}}\",\n    \"pr_number\": {{github_pr}}\n  },\n  \"timeout_ms\": 20000\n}"
+            },
+            "url": "{{brain_base}}/v1/context",
+            "description": "Set **`github_repo`** (e.g. `acme/cool-service`) and **`github_pr`** in collection/environment. Assembler must support this input shape."
+          }
+        },
+        {
+          "name": "12k — POST /v1/changes/{change_id}/verify",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"agent\": { \"id\": \"postman-after-pr\", \"kind\": \"cursor\", \"version\": \"4.6\" },\n  \"proposed_action\": {\n    \"kind\": \"code_edit\",\n    \"summary\": \"Post-check after analysis\",\n    \"files\": [\"README.md\"]\n  }\n}"
+            },
+            "url": "{{brain_base}}/v1/changes/{{demo_change_id}}/verify",
+            "description": "Rate-limited per (org, agent_id). Change agent `id` if you hit **429**."
+          }
+        },
+        {
+          "name": "12l — GET /v1/review-queue (optional)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{brain_base}}/v1/review-queue?org_id=1&status=pending&limit=50",
+            "description": "Postgres triage queue; only populated if uncertainty sampler queued atoms (may be empty after PR alone)."
+          }
+        },
+        {
+          "name": "12m — POST /v1/feedback (optional — set sample_atom_id)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"org_id\": 1,\n  \"target_atom_id\": \"{{sample_atom_id}}\",\n  \"change_id\": \"{{demo_change_id}}\",\n  \"surface\": \"api\",\n  \"verdict\": \"useful\",\n  \"weight\": 1.0,\n  \"comment\": \"after PR analysis check\"\n}"
+            },
+            "url": "{{brain_base}}/v1/feedback",
+            "description": "**202** — set `sample_atom_id` from **12c** or **12d** response (`items[0].id` or atom id field)."
+          }
+        }
+      ]
+    }
+  ]
+}

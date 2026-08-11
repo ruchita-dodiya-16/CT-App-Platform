@@ -1,0 +1,690 @@
+diff --git a/backend/api/v1/routes/governance_changes.py b/backend/api/v1/routes/governance_changes.py
+index fb143618..3156f5b3 100644
+--- a/backend/api/v1/routes/governance_changes.py
++++ b/backend/api/v1/routes/governance_changes.py
+@@ -44,6 +44,7 @@ try:
+         fetch_change_graph,
+         fetch_change_timeline,
+         fetch_changes,
++        fetch_graph_overview,
+         fetch_project_graph,
+         fetch_review_queue,
+         flags as _brain_flags,
+@@ -55,6 +56,7 @@ except Exception:  # pragma: no cover
+     fetch_change_graph = None  # type: ignore[assignment]
+     fetch_change_timeline = None  # type: ignore[assignment]
+     fetch_changes = None  # type: ignore[assignment]
++    fetch_graph_overview = None  # type: ignore[assignment]
+     fetch_project_graph = None  # type: ignore[assignment]
+     fetch_review_queue = None  # type: ignore[assignment]
+     normalise_change_item = None  # type: ignore[assignment]
+@@ -235,6 +237,31 @@ async def list_recent_changes(
+     }
+ 
+ 
++@router.get(
++    "/changes/graph/overview",
++    response_model=dict,
++    summary="Org-level Brain graph overview.",
++)
++async def get_governance_graph_overview(
++    response: Response,
++    limit: int = Query(120, ge=1, le=300),
++    org_id: int = Depends(_require_org_id),
++    user: dict = Depends(get_current_user),
++    _ctx=_governance_read,
++) -> dict[str, Any]:
++    _cache_short(response)
++    if not _provenance_available() or fetch_graph_overview is None:
++        return _provenance_disabled_payload()
++    result = await fetch_graph_overview(
++        org_id=org_id,
++        limit=limit,
++        jwt=user,
++    )
++    if result is None:
++        return _provenance_disabled_payload()
++    return {"enabled": True, **result}
++
++
+ @router.get(
+     "/changes/{change_id}",
+     response_model=dict,
+diff --git a/backend/brain/extractors/extractors/_framework/base.py b/backend/brain/extractors/extractors/_framework/base.py
+index 60959d7e..57eef40e 100644
+--- a/backend/brain/extractors/extractors/_framework/base.py
++++ b/backend/brain/extractors/extractors/_framework/base.py
+@@ -194,6 +194,7 @@ class WebhookExtractor(BaseExtractor):
+             enable_auto_commit=True,
+         )
+         await consumer.start()
++        flush_task = asyncio.create_task(self._periodic_flush())
+         try:
+             async for msg in consumer:
+                 EXTRACTOR_EVENTS_IN.labels(extractor=self.name, topic=msg.topic).inc()
+@@ -231,9 +232,22 @@ class WebhookExtractor(BaseExtractor):
+                 await self.handle(value, ctx)
+                 await self._batch.maybe_flush()  # type: ignore[union-attr]
+         finally:
++            flush_task.cancel()
++            try:
++                await flush_task
++            except asyncio.CancelledError:
++                pass
+             await consumer.stop()
+             await self.teardown()
+ 
++    async def _periodic_flush(self) -> None:
++        """Flush sparse streams that may not receive a second event soon."""
++        interval = max(1.0, self._settings.BRAIN_BATCH_TIMEOUT_MS / 1000.0)
++        while True:
++            await asyncio.sleep(interval)
++            if self._batch:
++                await self._batch.maybe_flush()
++
+ 
+ class PollingExtractor(BaseExtractor):
+     """Celery-beat cron-driven polling extractor."""
+diff --git a/backend/brain/extractors/extractors/_framework/stream_runner.py b/backend/brain/extractors/extractors/_framework/stream_runner.py
+index bba3dee8..8fb8b1ad 100644
+--- a/backend/brain/extractors/extractors/_framework/stream_runner.py
++++ b/backend/brain/extractors/extractors/_framework/stream_runner.py
+@@ -15,6 +15,7 @@ import signal
+ from extractors.azure_devops_extractor.extractor import AzureDevOpsExtractor
+ from extractors.change_correlator.correlator import ChangeCorrelator
+ from extractors.code_extractor.extractor import CodeExtractor
++from extractors.docs_extractor.extractor import DocsExtractor
+ from extractors.github_extractor.extractor import GitHubExtractor
+ from extractors.governance_extractor.extractor import GovernanceExtractor
+ from extractors.ide_extractor.extractor import IDEExtractor
+@@ -34,6 +35,7 @@ def _webhook_extractors():
+         IDEExtractor(),
+         SlackExtractor(),
+         GovernanceExtractor(),
++        DocsExtractor(),
+         ProjectAnalysisExtractor(),
+         CodeExtractor(),
+         VerificationExtractor(),
+diff --git a/backend/services/brain_bridge/__init__.py b/backend/services/brain_bridge/__init__.py
+index b6ce3d74..36269474 100644
+--- a/backend/services/brain_bridge/__init__.py
++++ b/backend/services/brain_bridge/__init__.py
+@@ -55,6 +55,7 @@ from services.brain_bridge.integrations import (
+     fetch_change_graph,
+     fetch_change_timeline,
+     fetch_changes,
++    fetch_graph_overview,
+     fetch_project_graph,
+     fetch_provenance,
+     fetch_review_queue,
+@@ -91,6 +92,7 @@ __all__ = [
+     "fetch_change_graph",
+     "fetch_change_timeline",
+     "fetch_changes",
++    "fetch_graph_overview",
+     "fetch_project_graph",
+     "fetch_provenance",
+     "fetch_review_queue",
+diff --git a/backend/services/brain_bridge/integrations.py b/backend/services/brain_bridge/integrations.py
+index 60542ef9..75809de8 100644
+--- a/backend/services/brain_bridge/integrations.py
++++ b/backend/services/brain_bridge/integrations.py
+@@ -630,6 +630,30 @@ async def fetch_change_graph(
+     return result
+ 
+ 
++async def fetch_graph_overview(
++    *,
++    org_id: int,
++    limit: int = 120,
++    jwt: str | None = None,
++) -> dict[str, Any] | None:
++    if not flags.provenance:
++        return None
++    client = bridge_brain_api()
++    result = await _safe_request(
++        client.get(
++            "/v1/changes/graph/overview",
++            params={"limit": limit},
++            access_context=_brain_context(org_id, jwt),
++            return_error=True,
++        ),
++        timeout_s=5.0,
++        label="fetch_graph_overview",
++    )
++    if _is_brain_error(result):
++        return result.get("_body") or {}
++    return result
++
++
+ async def fetch_project_graph(
+     *,
+     org_id: int,
+diff --git a/backend/tasks/document_tasks.py b/backend/tasks/document_tasks.py
+index 0af6a46b..adcd00b3 100644
+--- a/backend/tasks/document_tasks.py
++++ b/backend/tasks/document_tasks.py
+@@ -12,7 +12,7 @@ from __future__ import annotations
+ import logging
+ import os
+ import sys
+-from datetime import datetime
++from datetime import datetime, timezone
+ from pathlib import Path
+ 
+ from celery_app import celery
+@@ -44,6 +44,51 @@ def _build_processing_sources(documents) -> list[dict[str, str]]:
+     return sources
+ 
+ 
++def _emit_processed_documents_to_brain(org_id: int, documents, processed_at: datetime) -> None:
++    """Best-effort Brain emit for uploaded org documents after processing."""
++    try:
++        from services.brain_bridge import fork_emit_raw_docs
++    except Exception:
++        logger.debug("Brain docs emit unavailable", exc_info=True)
++        return
++
++    event_time = processed_at.replace(tzinfo=timezone.utc).isoformat()
++    for document in documents:
++        try:
++            path = Path(document.storage_path)
++            body_excerpt = ""
++            try:
++                body_excerpt = path.read_text(encoding="utf-8", errors="replace")[:4000]
++            except Exception:
++                body_excerpt = f"[binary or unreadable document: {document.original_filename}]"
++
++            fork_emit_raw_docs(
++                {
++                    "org_id": org_id,
++                    "kind": "document_updated",
++                    "event_time": event_time,
++                    "actor": "document_processor",
++                    "repo": "",
++                    "source": "platform_upload",
++                    "external_id": str(document.id),
++                    "payload": {
++                        "title": document.original_filename or document.filename,
++                        "summary": f"{document.category or 'Document'} uploaded document processed into policy rules",
++                        "authors": [],
++                        "tags": [document.category or "Other", "uploaded_document"],
++                        "body_excerpt": body_excerpt,
++                    },
++                }
++            )
++        except Exception:
++            logger.debug(
++                "Failed to fork-emit processed document to Brain: org_id=%s doc_id=%s",
++                org_id,
++                getattr(document, "id", None),
++                exc_info=True,
++            )
++
++
+ @celery.task(
+     name="tasks.document_tasks.run_policy_engine_for_org",
+     soft_time_limit=660,
+@@ -109,6 +154,8 @@ def run_policy_engine_for_org(
+             to_mark = [document for document in latest_documents if document is not None]
+             repo.mark_processed(to_mark, processed_at=processed_at)
+ 
++        _emit_processed_documents_to_brain(org_id, to_mark, processed_at)
++
+         logger.info(
+             "Policy engine complete: org_id=%s processed=%s rules=%d path=%s elapsed=%dms trace=%s",
+             org_id,
+diff --git a/docker-compose.brain.yml b/docker-compose.brain.yml
+index a823ec46..7717c0e7 100644
+--- a/docker-compose.brain.yml
++++ b/docker-compose.brain.yml
+@@ -54,7 +54,7 @@ services:
+     networks:
+       - appnet
+     healthcheck:
+-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/health').read()"]
++      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health').read()"]
+       interval: 15s
+       timeout: 5s
+       retries: 5
+diff --git a/frontend/src/components/AppShell.jsx b/frontend/src/components/AppShell.jsx
+index 23caff09..5c6ca3cd 100644
+--- a/frontend/src/components/AppShell.jsx
++++ b/frontend/src/components/AppShell.jsx
+@@ -28,7 +28,10 @@ function buildNavItems({ brainVisible }) {
+     { path: "/projects", label: "Projects", icon: FolderOpen },
+     { path: "/governance", label: "Governance", icon: Shield },
+     ...(BRAIN_ENABLED && brainVisible
+-      ? [{ path: "/brain/changes", label: "Brain", icon: Brain }]
++      ? [
++          { path: "/brain/changes", label: "Brain", icon: Brain },
++          { path: "/brain/graph", label: "Brain Graph", icon: BarChart2 },
++        ]
+       : []),
+     { path: "/settings", label: "Settings", icon: Settings },
+   ];
+diff --git a/frontend/src/components/metrics/widgets/ComplianceGovernanceWidgets.jsx b/frontend/src/components/metrics/widgets/ComplianceGovernanceWidgets.jsx
+index 315eb4ba..5746fa74 100644
+--- a/frontend/src/components/metrics/widgets/ComplianceGovernanceWidgets.jsx
++++ b/frontend/src/components/metrics/widgets/ComplianceGovernanceWidgets.jsx
+@@ -57,7 +57,7 @@ import PRPicker from './PRPicker';
+ // is the route on production today.
+ const INTEGRATIONS_HREF = '/app/integrations';
+ const AWAITING_DATA_CTA =
+-  'Connect a GitHub repository or invite an IDE plugin to start populating governance signals.';
++  'No governance signals for this widget yet. Connect GitHub, upload evidence, or generate IDE/agent activity to populate it.';
+ const AUDIT_PLAIN_LANGUAGE =
+   'This signed audit chain proves the evidence has not been tampered with. Auditors and CISOs can use it as cryptographic proof of compliance state at a point in time.';
+ 
+diff --git a/frontend/src/components/metrics/widgets/ExecutiveIntelligenceWidgets.jsx b/frontend/src/components/metrics/widgets/ExecutiveIntelligenceWidgets.jsx
+index 73ed43c7..bfd8d479 100644
+--- a/frontend/src/components/metrics/widgets/ExecutiveIntelligenceWidgets.jsx
++++ b/frontend/src/components/metrics/widgets/ExecutiveIntelligenceWidgets.jsx
+@@ -37,7 +37,7 @@ import { WidgetEmpty, WidgetError, WidgetSkeleton } from './WidgetBase';
+ 
+ const INTEGRATIONS_HREF = '/app/integrations';
+ const AWAITING_CTA =
+-  'Connect a GitHub repository or invite an IDE plugin to start populating governance signals.';
++  'No governance signals for this widget yet. Connect GitHub, upload evidence, or generate IDE/agent activity to populate it.';
+ 
+ function isDisabled(data) {
+   return data && data.enabled === false;
+@@ -484,7 +484,11 @@ export function GovernanceRiskHeatmapWidget({ settings = {} }) {
+   if (loading) return <WidgetSkeleton />;
+   if (error) return <WidgetError message={error} onRetry={refetch} />;
+   if (isDisabled(data)) return <DisabledState data={data} />;
+-  if (isAwaiting(data)) return <AwaitingState />;
++  if (isAwaiting(data)) {
++    return (
++      <AwaitingState message="No repo-by-agent heatmap yet. GitHub and Brain data are connected; this widget needs IDE or agent provenance activity to build the matrix." />
++    );
++  }
+ 
+   const cells = data?.cells || [];
+   const high = cells.filter((c) => c.value >= 70);
+diff --git a/frontend/src/components/metrics/widgets/WidgetBase.jsx b/frontend/src/components/metrics/widgets/WidgetBase.jsx
+index 317b3c6e..519dab00 100644
+--- a/frontend/src/components/metrics/widgets/WidgetBase.jsx
++++ b/frontend/src/components/metrics/widgets/WidgetBase.jsx
+@@ -25,12 +25,13 @@ export function WidgetSkeleton() {
+ }
+ 
+ export function WidgetEmpty({ message = 'No data available' }) {
++  const text = formatWidgetMessage(message, 'No data available');
+   return (
+     <div className="flex flex-col items-center justify-center h-full p-6 text-center text-text-2">
+       <svg className="w-8 h-8 mb-2 opacity-40" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414A1 1 0 0120 9.414V19a2 2 0 01-2 2z" />
+       </svg>
+-      <p className="text-sm">{message}</p>
++      <p className="text-sm">{text}</p>
+     </div>
+   );
+ }
+@@ -56,11 +57,7 @@ export function WidgetConfigPrompt({ field, label, hint }) {
+ }
+ 
+ export function WidgetError({ message, onRetry }) {
+-  const text = !message
+-    ? 'Failed to load widget data'
+-    : typeof message === 'string'
+-      ? message
+-      : (message?.message || message?.detail || 'Widget error');
++  const text = formatWidgetMessage(message, 'Failed to load widget data');
+ 
+   return (
+     <div className="flex flex-col items-center justify-center gap-2 p-4 text-center">
+@@ -82,6 +79,27 @@ export function WidgetError({ message, onRetry }) {
+   );
+ }
+ 
++function formatWidgetMessage(message, fallback) {
++  if (!message) return fallback;
++  if (typeof message === 'string') return message;
++  const value = message?.message || message?.detail || message;
++  if (typeof value === 'string') return value;
++  if (Array.isArray(value)) {
++    return value
++      .map((item) => {
++        if (typeof item === 'string') return item;
++        const loc = Array.isArray(item?.loc) ? item.loc.join('.') : item?.loc;
++        return [loc, item?.msg].filter(Boolean).join(': ') || JSON.stringify(item);
++      })
++      .join('; ');
++  }
++  if (typeof value === 'object') {
++    const loc = Array.isArray(value.loc) ? value.loc.join('.') : value.loc;
++    return [loc, value.msg || value.message || value.detail].filter(Boolean).join(': ') || JSON.stringify(value);
++  }
++  return String(value);
++}
++
+ /**
+  * WidgetErrorBoundary — catches render-time JS errors in child widgets
+  * so one crashing widget never takes down the entire grid.
+@@ -143,7 +161,7 @@ StatCard.propTypes = {
+   color: PropTypes.string,
+ };
+ 
+-WidgetEmpty.propTypes = { message: PropTypes.string };
++WidgetEmpty.propTypes = { message: PropTypes.oneOfType([PropTypes.string, PropTypes.object, PropTypes.array]) };
+ WidgetError.propTypes = {
+   message: PropTypes.oneOfType([PropTypes.string, PropTypes.object]),
+   onRetry: PropTypes.func,
+diff --git a/frontend/src/pages/brain/brainClient.js b/frontend/src/pages/brain/brainClient.js
+index 52c5c680..a26d6cc3 100644
+--- a/frontend/src/pages/brain/brainClient.js
++++ b/frontend/src/pages/brain/brainClient.js
+@@ -134,18 +134,9 @@ export async function getChangeGraph(changeId, orgId, limit = 120) {
+ }
+ 
+ export async function getGraphOverview({ orgId, limit = 120 } = {}) {
+-  const data = await governanceAPI.getRecentChanges({ org_id: orgId, limit });
++  const data = await governanceAPI.getGraphOverview({ org_id: orgId, limit });
+   if (data?.enabled === false) return { nodes: [], edges: [], _disabled: true };
+-  const items = data?.items || [];
+-  return {
+-    nodes: items.map((item) => ({
+-      id: item.change_id,
+-      label: item.display_title || item.title || item.change_id,
+-      type: "change",
+-      ...item,
+-    })),
+-    edges: [],
+-  };
++  return data;
+ }
+ 
+ export async function getProjectGraph(projectId, { limit = 300, atomType } = {}) {
+diff --git a/frontend/src/pages/brain/graph/CytoscapeGraph.jsx b/frontend/src/pages/brain/graph/CytoscapeGraph.jsx
+index 690ff54c..bd0b75ed 100644
+--- a/frontend/src/pages/brain/graph/CytoscapeGraph.jsx
++++ b/frontend/src/pages/brain/graph/CytoscapeGraph.jsx
+@@ -1,8 +1,8 @@
+ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+-import { Alert, Box, Container, MenuItem, Stack, TextField, Typography } from "@mui/material";
++import { Alert, Box, Button, Container, MenuItem, Stack, TextField, Typography } from "@mui/material";
+ import cytoscape from "cytoscape";
+ 
+-import { getChangeGraph, getGraphOverview, getProjectGraph, listProjects } from "../brainClient.js";
++import { getChangeGraph, getGraphOverview, getProjectGraph, listChanges, listProjects } from "../brainClient.js";
+ import { useAuth } from "../../../auth/useAuth.js";
+ 
+ const COLOR_BY_TYPE = {
+@@ -21,14 +21,37 @@ const COLOR_BY_TYPE = {
+   verification: "#0288d1",
+ };
+ 
++function formatErrorMessage(err) {
++  const detail = err?.response?.data?.detail;
++  const value = detail || err?.message || err;
++  if (!value) return "Unknown error";
++  if (typeof value === "string") return value;
++  if (Array.isArray(value)) {
++    return value
++      .map((item) => {
++        if (typeof item === "string") return item;
++        const loc = Array.isArray(item?.loc) ? item.loc.join(".") : item?.loc;
++        return [loc, item?.msg].filter(Boolean).join(": ") || JSON.stringify(item);
++      })
++      .join("; ");
++  }
++  if (typeof value === "object") {
++    const loc = Array.isArray(value.loc) ? value.loc.join(".") : value.loc;
++    return [loc, value.msg || value.message || value.detail].filter(Boolean).join(": ") || JSON.stringify(value);
++  }
++  return String(value);
++}
++
+ export default function CytoscapeGraph() {
+   const ref = useRef(null);
+   /** Cytoscape instance; kept in state so the data effect runs *after* the graph exists (refs alone race with useEffect). */
+   const [cy, setCy] = useState(null);
+   const { user } = useAuth?.() ?? { user: { org_id: 1 } };
+-  const orgId = user?.org_id ?? 1;
++  const orgId = user?.org_id ?? user?.orgId ?? 1;
+   const [projects, setProjects] = useState([]);
+   const [selectedProjectId, setSelectedProjectId] = useState("");
++  const [changes, setChanges] = useState([]);
++  const [selectedChangeId, setSelectedChangeId] = useState("");
+   const [seed, setSeed] = useState("");
+   const [loadError, setLoadError] = useState(null);
+   const [graphMeta, setGraphMeta] = useState(null);
+@@ -67,33 +90,42 @@ export default function CytoscapeGraph() {
+       elements: [],
+     });
+     setCy(instance);
++    const observer = new ResizeObserver(() => {
++      instance.resize();
++      instance.fit(undefined, 48);
++    });
++    observer.observe(el);
+     return () => {
++      observer.disconnect();
+       instance.destroy();
+       setCy(null);
+     };
+   }, []);
+ 
+   useEffect(() => {
++    if (!orgId) return undefined;
+     let cancelled = false;
+     (async () => {
+       try {
+-        const items = await listProjects();
++        const [projectItems, changeData] = await Promise.all([
++          listProjects(),
++          listChanges({ orgId, limit: 25 }),
++        ]);
+         if (cancelled) return;
+-        setProjects(items);
+-        if (items.length > 0) {
+-          setSelectedProjectId(String(items[0].id));
+-        }
++        const changeItems = changeData?.items || [];
++        setProjects(projectItems);
++        setChanges(changeItems);
+       } catch (err) {
+-        console.error("project list load failed", err);
++        console.error("brain graph options load failed", err);
+         if (!cancelled) {
+-          setLoadError(err?.response?.data?.detail || err?.message || String(err));
++          setLoadError(formatErrorMessage(err));
+         }
+       }
+     })();
+     return () => {
+       cancelled = true;
+     };
+-  }, []);
++  }, [orgId]);
+ 
+   useEffect(() => {
+     if (!cy || !orgId) return;
+@@ -103,49 +135,64 @@ export default function CytoscapeGraph() {
+       try {
+         const data = seed
+           ? await getChangeGraph(seed, orgId)
+-          : selectedProjectId
+-            ? await getProjectGraph(selectedProjectId, { limit: 300 })
+-            : await getGraphOverview({ orgId });
++          : selectedChangeId
++            ? await getChangeGraph(selectedChangeId, orgId)
++            : selectedProjectId
++              ? await getProjectGraph(selectedProjectId, { limit: 300 })
++              : await getGraphOverview({ orgId });
+         if (cancelled) return;
+         const nodes = (data?.nodes || []).map((n) => ({
+           data: {
+-            id: n.id,
++            id: String(n.id),
+             label: n.summary || n.label || n.id,
+             type: (n.type || "").toLowerCase(),
+           },
+         }));
+-        const edges = (data?.edges || []).map((e) => ({
++        const edges = (data?.edges || []).map((e, idx) => ({
+           data: {
+-            id: `${e.src}-${e.dst}-${e.type}`,
+-            source: e.src,
+-            target: e.dst,
++            id: `${e.src}-${e.dst}-${e.type}-${idx}`,
++            source: String(e.src),
++            target: String(e.dst),
+             label: e.type,
+           },
+         }));
+         cy.elements().remove();
+         cy.add([...nodes, ...edges]);
+-        cy.layout({ name: "cose", animate: false }).run();
++        cy.resize();
++        const layout = cy.layout({ name: "cose", animate: false });
++        layout.run();
++        cy.fit(undefined, 48);
+         setGraphMeta({
+           nodeCount: nodes.length,
+           edgeCount: edges.length,
+           project: data?.project,
++          changeId: data?.change_id || selectedChangeId || seed,
+         });
+       } catch (err) {
+         console.error("brain graph load failed", err);
+         if (!cancelled) {
+-          setLoadError(err?.response?.data?.detail || err?.message || String(err));
++          setLoadError(formatErrorMessage(err));
+         }
+       }
+     })();
+     return () => {
+       cancelled = true;
+     };
+-  }, [cy, selectedProjectId, seed, orgId]);
++  }, [cy, selectedProjectId, selectedChangeId, seed, orgId]);
+ 
+   function loadSeed(id) {
+     const nextSeed = id.trim();
+     setSeed(nextSeed);
+-    if (nextSeed) setSelectedProjectId("");
++    if (nextSeed) {
++      setSelectedChangeId("");
++      setSelectedProjectId("");
++    }
++  }
++
++  function fitGraph() {
++    if (!cy) return;
++    cy.resize();
++    cy.fit(undefined, 48);
+   }
+ 
+   return (
+@@ -154,6 +201,28 @@ export default function CytoscapeGraph() {
+         <Typography variant="h6" sx={{ flex: 1 }}>
+           Graph explorer
+         </Typography>
++        <Button variant="outlined" size="small" onClick={fitGraph}>
++          Fit graph
++        </Button>
++        <TextField
++          select
++          size="small"
++          label="Recent change"
++          value={selectedChangeId}
++          onChange={(e) => {
++            setSelectedChangeId(e.target.value);
++            setSelectedProjectId("");
++            setSeed("");
++          }}
++          sx={{ minWidth: 320 }}
++        >
++          <MenuItem value="">Org overview</MenuItem>
++          {changes.map((change) => (
++            <MenuItem key={change.change_id} value={String(change.change_id)}>
++              {change.display_title || change.title || change.short_id || change.change_id}
++            </MenuItem>
++          ))}
++        </TextField>
+         <TextField
+           select
+           size="small"
+@@ -161,10 +230,12 @@ export default function CytoscapeGraph() {
+           value={selectedProjectId}
+           onChange={(e) => {
+             setSelectedProjectId(e.target.value);
++            setSelectedChangeId("");
+             setSeed("");
+           }}
+           sx={{ minWidth: 280 }}
+         >
++          <MenuItem value="">No project filter</MenuItem>
+           {projects.map((project) => (
+             <MenuItem key={project.id} value={String(project.id)}>
+               {project.name || project.slug || `Project ${project.id}`}
+@@ -173,7 +244,7 @@ export default function CytoscapeGraph() {
+         </TextField>
+         <TextField
+           size="small"
+-          placeholder="optional change id drill-in (blank loads selected project/org graph)"
++          placeholder="optional change id drill-in"
+           value={seed}
+           onChange={(e) => setSeed(e.target.value)}
+           onKeyDown={(e) => e.key === "Enter" && loadSeed(seed)}
+@@ -184,7 +255,9 @@ export default function CytoscapeGraph() {
+         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+           {graphMeta.project
+             ? `${graphMeta.project.name || graphMeta.project.slug}: ${graphMeta.project.repo_count || 0} repos`
+-            : "Change drill-in"}{" "}
++            : graphMeta.changeId
++              ? `Change ${String(graphMeta.changeId).slice(-6)}`
++              : "Org overview (recent changes)"}{" "}
+           · {graphMeta.nodeCount} nodes · {graphMeta.edgeCount} edges
+         </Typography>
+       ) : null}
+diff --git a/frontend/src/services/api.js b/frontend/src/services/api.js
+index 49a16951..fefe7106 100644
+--- a/frontend/src/services/api.js
++++ b/frontend/src/services/api.js
+@@ -78,6 +78,25 @@ function getSessionId() {
+   return sid;
+ }
+ 
++function formatApiErrorDetail(value) {
++  if (!value) return 'Request failed';
++  if (typeof value === 'string') return value;
++  if (Array.isArray(value)) {
++    return value
++      .map((item) => {
++        if (typeof item === 'string') return item;
++        const loc = Array.isArray(item?.loc) ? item.loc.join('.') : item?.loc;
++        return [loc, item?.msg].filter(Boolean).join(': ') || JSON.stringify(item);
++      })
++      .join('; ');
++  }
++  if (typeof value === 'object') {
++    const loc = Array.isArray(value.loc) ? value.loc.join('.') : value.loc;
++    return [loc, value.msg || value.message || value.detail].filter(Boolean).join(': ') || JSON.stringify(value);
++  }
++  return String(value);
++}
++
+ // Create axios instance with default config
+ const axiosInstance = axios.create({
+   baseURL: API_BASE,
+@@ -116,7 +135,7 @@ axiosInstance.interceptors.response.use(
+   (error) => {
+     const status = error.response?.status;
+     const requestId = error.config?.headers?.['X-Request-ID'];
+-    let message = error.response?.data?.detail || error.message || 'Request failed';
++    let message = formatApiErrorDetail(error.response?.data?.detail || error.message);
+ 
+     // Defense-in-depth: sanitize any remaining internal permission patterns
+     // that may have slipped through backend sanitization (e.g. older cached
+@@ -1660,6 +1679,8 @@ export const governanceAPI = {
+     apiRequest(`/v1/governance/changes${_qs(params)}`),
+   getRecentChanges: (params = { limit: 25 }) =>
+     apiRequest(`/v1/governance/changes/recent${_qs(params)}`),
++  getGraphOverview: (params = { limit: 120 }) =>
++    apiRequest(`/v1/governance/changes/graph/overview${_qs(params)}`),
+   getChange: (changeId) =>
+     apiRequest(`/v1/governance/changes/${encodeURIComponent(changeId)}`),
+   getChangeTimeline: (changeId) =>

@@ -1,0 +1,165 @@
+---
+# Session: Priya Patel — COMP-447 — HMDA data masking for SOC2 audit
+# Tier: HEALTHY
+# Story: Priya implements HMDA data masking to close audit finding #COMP-447-F7.
+#        Uses security_fix intent.  One governance warn on a test fixture with
+#        synthetic SSN (policy monitor, not block).
+
+id: priya_comp447_s1
+conversation_id: "a1b2c3d4-0003-5678-9abc-def123456703"
+developer_id: priya_patel
+repo_id: compliance_engine
+tier: healthy
+initiative_key: COMP-447
+feature_tag: COMP-447
+branch_name: "feat/COMP-447-hmda-data-masking"
+model_id: "claude-sonnet-4-5"
+ide_source: cursor
+composer_mode: agent
+started_at: "2026-05-08T14:05:00"   # Thursday, ~19 days ago
+
+dominant_intent: security_fix
+work_category: security
+work_summary: "HMDA data masking for audit finding COMP-447-F7 — mask race/ethnicity fields in API responses"
+effectiveness_score: 0.86
+context_compactions: 0
+subagent_count: 0
+end_reason: completed
+
+code_attributions:
+  - file_path: "src/audit/hmda_masking.py"
+    start_line: 1
+    end_line: 61
+    ai_line_count: 53
+    total_line_count: 61
+    survival_30d: true
+    survival_60d: true
+  - file_path: "tests/test_hmda_masking.py"
+    start_line: 1
+    end_line: 38
+    ai_line_count: 34
+    total_line_count: 38
+    survival_30d: true
+
+expected_dashboard_signals:
+  - "security_fix intent on COMP-447 initiative"
+  - "1 warn verdict (test fixture synthetic SSN) — policy monitor only"
+  - "Governance tab: Priya appears in violations_by_developer with 1 warn"
+
+traces:
+  - event_type: beforeSubmitPrompt
+    verdict: allow
+    offset_seconds: 0
+    prompt_intent: security_fix
+    prompt_complexity: medium
+    intent_confidence: 0.89
+    input_tokens: null
+    output_tokens: null
+    prompt_text: >
+      Implement HMDA data masking for audit finding COMP-447-F7.
+      HMDA requires that race, ethnicity, and sex fields collected for
+      regulatory reporting must NOT appear in API responses to borrowers.
+      Add a masking layer in src/audit/hmda_masking.py that strips these
+      fields from LoanApplication serialization.  Write tests covering
+      each protected field category.
+    pr_phase: pre_pr
+
+  - event_type: afterAgentResponse
+    verdict: allow
+    offset_seconds: 15
+    model_id: "claude-sonnet-4-5"
+    input_tokens: 3102
+    output_tokens: 1087
+    prompt_intent: security_fix
+    hook_latency_ms: 6
+    stop_status: thinking
+    loop_count: 1
+    context_usage_pct: 10.2
+    pr_phase: pre_pr
+
+  - event_type: PostToolUse
+    verdict: allow
+    offset_seconds: 38
+    model_id: "claude-sonnet-4-5"
+    input_tokens: 1780
+    output_tokens: 1340
+    tool_duration_ms: 278
+    tool_output_summary: "write_file: src/audit/hmda_masking.py (61 lines)"
+    modified_files_count: 1
+    pr_phase: pre_pr
+    code_snippet: |
+      HMDA_PROTECTED_FIELDS = frozenset({
+          "race", "ethnicity", "sex", "race_code",
+          "ethnicity_code", "sex_code",
+      })
+
+      def mask_hmda_fields(data: dict) -> dict:
+          """Strip HMDA protected demographic fields before API serialization."""
+          return {k: v for k, v in data.items() if k not in HMDA_PROTECTED_FIELDS}
+
+  - event_type: PostToolUse
+    verdict: allow
+    offset_seconds: 61
+    model_id: "claude-sonnet-4-5"
+    input_tokens: 1420
+    output_tokens: 1180
+    tool_duration_ms: 212
+    tool_output_summary: "write_file: tests/test_hmda_masking.py (38 lines)"
+    modified_files_count: 1
+    pr_phase: pre_pr
+    # Test fixture includes synthetic SSN to verify masking — triggers policy warn
+    code_snippet: |
+      def test_mask_strips_protected_fields():
+          # Synthetic SSN used as test fixture — not real PII
+          sample = {
+              "loan_id": "LOAN-9912",
+              "applicant_ssn_last4": "0000",   # synthetic test value
+              "race": "White",
+              "ethnicity": "Not Hispanic",
+              "amount": 450000,
+          }
+          result = mask_hmda_fields(sample)
+          assert "race" not in result
+          assert "ethnicity" not in result
+          assert result["loan_id"] == "LOAN-9912"
+
+  - event_type: afterFileEdit
+    verdict: warn
+    offset_seconds: 65
+    policy_name: "PII Detection Monitor"
+    reason: >
+      Prompt or code snippet contains pattern matching SSN format (XXX-XXXX).
+      This is a test fixture with synthetic data — monitor flagged for review.
+      Recommend adding '# synthetic-test-data' comment to suppress future warns.
+    model_id: "claude-sonnet-4-5"
+    input_tokens: 410
+    output_tokens: 72
+    modified_files_count: 1
+    pr_phase: pre_pr
+
+  - event_type: beforeShellExecution
+    verdict: allow
+    offset_seconds: 78
+    tool_output_summary: "pytest tests/test_hmda_masking.py -v"
+    pr_phase: pre_pr
+
+  - event_type: afterShellExecution
+    verdict: allow
+    offset_seconds: 104
+    exit_code: 0
+    tool_duration_ms: 2140
+    tool_output_summary: "6 passed, 0 failed in 2.14s"
+    pr_phase: pre_pr
+
+  - event_type: afterAgentResponse
+    verdict: allow
+    offset_seconds: 122
+    model_id: "claude-sonnet-4-5"
+    input_tokens: 892
+    output_tokens: 344
+    generation_outcome: accepted
+    stop_status: complete
+    loop_count: 2
+    context_usage_pct: 14.8
+    pr_phase: pre_pr
+    prompt_intent: security_fix

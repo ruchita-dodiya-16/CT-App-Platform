@@ -1,0 +1,434 @@
+{
+  "info": {
+    "_postman_id": "brain-context-strategies-v1",
+    "name": "Brain Context Strategies — All 7",
+    "description": "Complete test collection for all 7 assembler context strategies.\n\nInput field names match each strategy's `_resolve()` exactly.\n\n**Setup:** Run `bash brain/tools/print_dev_jwt.sh` and paste the token into the `jwt_token` environment variable.\n\n**Discover real data:** Use the \"Discovery\" folder first to find real `change_id` values from your graph.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{jwt_token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [],
+  "item": [
+    {
+      "name": "0 — Discovery",
+      "description": "Find real change_ids, atoms, and graph data from your Neo4j instance before testing strategies.",
+      "item": [
+        {
+          "name": "0a. List Changes (discover change_ids)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{brain_base}}/v1/changes?limit=30",
+              "host": ["{{brain_base}}"],
+              "path": ["v1", "changes"],
+              "query": [
+                { "key": "limit", "value": "30" }
+              ]
+            },
+            "description": "Returns all ChangeAtoms for org_id (from JWT). Copy a real `id` value into the `change_id` environment variable."
+          }
+        },
+        {
+          "name": "0b. Get Single Change",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{brain_base}}/v1/changes/{{change_id}}",
+              "host": ["{{brain_base}}"],
+              "path": ["v1", "changes", "{{change_id}}"]
+            },
+            "description": "Verify your `change_id` resolves. 404 = wrong id or JWT org_id mismatch."
+          }
+        },
+        {
+          "name": "0c. Change Timeline (REST)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{brain_base}}/v1/changes/{{change_id}}/timeline",
+              "host": ["{{brain_base}}"],
+              "path": ["v1", "changes", "{{change_id}}", "timeline"]
+            },
+            "description": "Assembler-built timeline via REST (delegates to `change_view` strategy internally). 504 = assembler timeout."
+          }
+        },
+        {
+          "name": "0d. Change Graph",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{brain_base}}/v1/changes/{{change_id}}/graph?limit=120",
+              "host": ["{{brain_base}}"],
+              "path": ["v1", "changes", "{{change_id}}", "graph"],
+              "query": [
+                { "key": "limit", "value": "120" }
+              ]
+            },
+            "description": "Returns nodes + edges for graph UIs. Useful for seeing which atom types exist for a change."
+          }
+        }
+      ]
+    },
+    {
+      "name": "1 — pr_review",
+      "description": "PR Analysis context bundle.\n\n**_resolve() inputs:** `repo`, `pr_id`, `change_id`, `files`, `diff_summary`\n\nReturns: code atoms for touched files, past decisions on those files, policies, external intelligence (GHSA/NVD/CISA KEV/EPSS/CWE/compliance frameworks/MITRE ATLAS), parent ChangeAtom intent, and vector-similar atoms.",
+      "item": [
+        {
+          "name": "1a. PR Review — full inputs",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"org_id\": 1,\n  \"strategy\": \"pr_review\",\n  \"inputs\": {\n    \"repo\": \"{{repo}}\",\n    \"pr_id\": \"{{repo}}#{{pr_id}}\",\n    \"change_id\": \"{{change_id}}\",\n    \"files\": [\n      \"backend/api/v1/routes/auth.py\",\n      \"backend/services/auth/session.py\"\n    ],\n    \"diff_summary\": \"Add JWT refresh token rotation and update session middleware to validate token lineage\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{brain_base}}/v1/context",
+              "host": ["{{brain_base}}"],
+              "path": ["v1", "context"]
+            },
+            "description": "Full PR review with all inputs populated. Graph expansion fetches code/function/dependency atoms for `files`, policies, external intelligence chains, plus vector search on `diff_summary`."
+          }
+        },
+        {
+          "name": "1b. PR Review — change_id only",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"org_id\": 1,\n  \"strategy\": \"pr_review\",\n  \"inputs\": {\n    \"change_id\": \"{{change_id}}\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{brain_base}}/v1/context",
+              "host": ["{{brain_base}}"],
+              "path": ["v1", "context"]
+            },
+            "description": "Minimal PR review using only change_id. Still fetches change neighbors and policies from the graph."
+          }
+        }
+      ]
+    },
+    {
+      "name": "2 — ide_guidance",
+      "description": "IDE hook guidance context bundle.\n\n**_resolve() inputs:** `prompt`, `files`, `change_id`, `agent_kind`\n\nReturns: applicable policies scoped to file paths, recent threats detected in those files, vector-similar code/function/decision/threat atoms. Hard 500ms p95 budget.",
+      "item": [
+        {
+          "name": "2a. IDE Guidance — full inputs",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"org_id\": 1,\n  \"strategy\": \"ide_guidance\",\n  \"inputs\": {\n    \"prompt\": \"Refactor the authentication middleware to use asymmetric JWT validation\",\n    \"files\": [\n      \"backend/api/v1/routes/auth.py\",\n      \"backend/services/auth/session.py\"\n    ],\n    \"change_id\": \"{{change_id}}\",\n    \"agent_kind\": \"cursor\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{brain_base}}/v1/context",
+              "host": ["{{brain_base}}"],
+              "path": ["v1", "context"]
+            },
+            "description": "Full IDE guidance with prompt + files + change context. Vector search uses `prompt` to find similar code/decisions/threats."
+          }
+        },
+        {
+          "name": "2b. IDE Guidance — prompt only",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"org_id\": 1,\n  \"strategy\": \"ide_guidance\",\n  \"inputs\": {\n    \"prompt\": \"How should I handle database connection pooling in this service?\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{brain_base}}/v1/context",
+              "host": ["{{brain_base}}"],
+              "path": ["v1", "context"]
+            },
+            "description": "Minimal IDE guidance — vector search only (no graph expansion without files/change_id)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "3 — phase3_drift",
+      "description": "Phase 3 baseline drift detection.\n\n**_resolve() inputs:** `project_id`, `baseline_change_id`, `current_change_id`\n\nReturns: ThreatModel atoms from baseline change + current change, tagged with `drift_tag: 'baseline'` or `'current'` in payload so the drift engine can compute set difference.",
+      "item": [
+        {
+          "name": "3a. Phase3 Drift — two change_ids",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"org_id\": 1,\n  \"strategy\": \"phase3_drift\",\n  \"inputs\": {\n    \"project_id\": \"{{repo}}\",\n    \"baseline_change_id\": \"{{change_id}}\",\n    \"current_change_id\": \"{{change_id_secondary}}\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{brain_base}}/v1/context",
+              "host": ["{{brain_base}}"],
+              "path": ["v1", "context"]
+            },
+            "description": "Compare threats between two changes. Replace `baseline_change_id` and `current_change_id` with two different real change_ids from your graph.\n\nFor a quick smoke test, use the same change_id for both — you should get items all tagged 'baseline' and 'current' with matching atom_ids."
+          }
+        }
+      ]
+    },
+    {
+      "name": "4 — governance",
+      "description": "Governance trace aggregation + agent-action roll-up.\n\n**_resolve() inputs:** `since_iso`, `repo`, `verdict`\n\nReturns: GovernanceTraceAtoms + ChangeAtoms with linked AgentAtoms (agent-action roll-up). Used by governance dashboard tiles.",
+      "item": [
+        {
+          "name": "4a. Governance — all traces (last 30d)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"org_id\": 1,\n  \"strategy\": \"governance\",\n  \"inputs\": {\n    \"since_iso\": \"2025-01-01T00:00:00Z\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{brain_base}}/v1/context",
+              "host": ["{{brain_base}}"],
+              "path": ["v1", "context"]
+            },
+            "description": "Broad governance scan — all traces since the given date. Returns up to 200 GovernanceTraceAtoms + 100 agent-action roll-up items."
+          }
+        },
+        {
+          "name": "4b. Governance — filtered by repo",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"org_id\": 1,\n  \"strategy\": \"governance\",\n  \"inputs\": {\n    \"since_iso\": \"2025-01-01T00:00:00Z\",\n    \"repo\": \"{{repo}}\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{brain_base}}/v1/context",
+              "host": ["{{brain_base}}"],
+              "path": ["v1", "context"]
+            },
+            "description": "Governance traces filtered to a specific repo."
+          }
+        },
+        {
+          "name": "4c. Governance — filtered by verdict",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"org_id\": 1,\n  \"strategy\": \"governance\",\n  \"inputs\": {\n    \"since_iso\": \"2025-01-01T00:00:00Z\",\n    \"verdict\": \"block\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{brain_base}}/v1/context",
+              "host": ["{{brain_base}}"],
+              "path": ["v1", "context"]
+            },
+            "description": "Governance traces filtered to 'block' verdicts only. Also try 'warn' or 'approve'."
+          }
+        }
+      ]
+    },
+    {
+      "name": "5 — slack_qa",
+      "description": "Natural-language Q&A (Slack bot).\n\n**_resolve() inputs:** `question`, `intent`, `subject`\n\n`intent` values: `ownership`, `findings`, `similar`, `why`\n`subject`: a file path, service name, change_id, or free text\n\nReturns: graph-matched atoms (ownership/findings intent-aware) + vector-similar atoms. If `intent=why` + `subject=<change_id>`, also runs GCR loop for NL narrative.",
+      "item": [
+        {
+          "name": "5a. Slack QA — ownership query",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"org_id\": 1,\n  \"strategy\": \"slack_qa\",\n  \"inputs\": {\n    \"question\": \"Who owns the authentication module?\",\n    \"intent\": \"ownership\",\n    \"subject\": \"backend/api/v1/routes/auth.py\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{brain_base}}/v1/context",
+              "host": ["{{brain_base}}"],
+              "path": ["v1", "context"]
+            },
+            "description": "Ownership intent — finds CodeAtoms matching the subject path and their OWNED_BY → PersonAtom relationships."
+          }
+        },
+        {
+          "name": "5b. Slack QA — findings query",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"org_id\": 1,\n  \"strategy\": \"slack_qa\",\n  \"inputs\": {\n    \"question\": \"What security findings exist for the auth service?\",\n    \"intent\": \"findings\",\n    \"subject\": \"backend/api/v1/routes/auth.py\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{brain_base}}/v1/context",
+              "host": ["{{brain_base}}"],
+              "path": ["v1", "context"]
+            },
+            "description": "Findings intent — searches ThreatAtoms DETECTED_IN CodeAtoms matching the subject, plus change neighbors if subject is a change_id."
+          }
+        },
+        {
+          "name": "5c. Slack QA — why query (GCR narrative)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"org_id\": 1,\n  \"strategy\": \"slack_qa\",\n  \"inputs\": {\n    \"question\": \"Why was this change blocked?\",\n    \"intent\": \"why\",\n    \"subject\": \"{{change_id}}\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{brain_base}}/v1/context",
+              "host": ["{{brain_base}}"],
+              "path": ["v1", "context"]
+            },
+            "description": "Why intent — fetches change + runs GCR loop to produce a natural-language narrative explaining the change. Requires LiteLLM to be running for the LLM call. `extras` will contain `narrative` and `narrative_report` (or `narrative_error`)."
+          }
+        },
+        {
+          "name": "5d. Slack QA — free-form question",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"org_id\": 1,\n  \"strategy\": \"slack_qa\",\n  \"inputs\": {\n    \"question\": \"What recent changes touched the payment module?\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{brain_base}}/v1/context",
+              "host": ["{{brain_base}}"],
+              "path": ["v1", "context"]
+            },
+            "description": "Free-form question with no intent/subject — relies purely on vector search against the question text."
+          }
+        }
+      ]
+    },
+    {
+      "name": "6 — change_view",
+      "description": "Full Change timeline.\n\n**_resolve() inputs:** `change_id` (required)\n\nReturns: all atoms linked to the change (up to 300), serialized as a chronological timeline in `extras.timeline`. Also includes `extras.readiness` with score/band/components.\n\nEquivalent to `GET /v1/changes/{id}/timeline` but via the context endpoint.",
+      "item": [
+        {
+          "name": "6a. Change View — via context endpoint",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"org_id\": 1,\n  \"strategy\": \"change_view\",\n  \"inputs\": {\n    \"change_id\": \"{{change_id}}\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{brain_base}}/v1/context",
+              "host": ["{{brain_base}}"],
+              "path": ["v1", "context"]
+            },
+            "description": "Fetches full change timeline via the context assembler. `extras.timeline` contains the chronological atom sequence; `extras.readiness` contains score/band.\n\n`change_id` is REQUIRED — omitting it raises a 422/500."
+          }
+        }
+      ]
+    },
+    {
+      "name": "7 — agent_verify",
+      "description": "Agent action verification (6-step deterministic pipeline).\n\n**_resolve() inputs (via context):** `change_id`, `agent` (object), `proposed_action` (object), `explain` (bool)\n\n**Production path:** `POST /v1/changes/{change_id}/verify` (rate-limited, audited)\n\nReturns: verdict (approve/warn/block), score, reasons array, precedent matches, optional GCR narrative (when explain=true). Emits VerificationAtom to `atoms.verification` bus topic.",
+      "item": [
+        {
+          "name": "7a. Verify — via context endpoint (no rate limit)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"org_id\": 1,\n  \"strategy\": \"agent_verify\",\n  \"inputs\": {\n    \"change_id\": \"{{change_id}}\",\n    \"agent\": {\n      \"id\": \"cursor-agent-001\",\n      \"kind\": \"cursor\",\n      \"human_in_the_loop\": false\n    },\n    \"proposed_action\": {\n      \"kind\": \"code_edit\",\n      \"summary\": \"Add input validation to the login endpoint to prevent SQL injection\",\n      \"files\": [\n        \"backend/api/v1/routes/auth.py\"\n      ]\n    },\n    \"explain\": false\n  }\n}"
+            },
+            "url": {
+              "raw": "{{brain_base}}/v1/context",
+              "host": ["{{brain_base}}"],
+              "path": ["v1", "context"]
+            },
+            "description": "Direct assembler call via `/v1/context`. Bypasses rate limiting and audit logging (useful for testing). Set `explain: true` to trigger GCR narrative (requires LiteLLM)."
+          }
+        },
+        {
+          "name": "7b. Verify — production path (rate-limited)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"agent\": {\n    \"id\": \"cursor-agent-001\",\n    \"kind\": \"cursor\",\n    \"version\": \"0.45.0\",\n    \"human_in_the_loop\": false\n  },\n  \"proposed_action\": {\n    \"kind\": \"code_edit\",\n    \"summary\": \"Add input validation to the login endpoint to prevent SQL injection\",\n    \"diff_unified\": \"--- a/backend/api/v1/routes/auth.py\\n+++ b/backend/api/v1/routes/auth.py\\n@@ -42,6 +42,8 @@\\n     username = body.username\\n+    if not re.match(r'^[a-zA-Z0-9_]+$', username):\\n+        raise HTTPException(400, 'invalid username')\\n     password = body.password\",\n    \"files\": [\n      \"backend/api/v1/routes/auth.py\"\n    ]\n  }\n}"
+            },
+            "url": {
+              "raw": "{{brain_base}}/v1/changes/{{change_id}}/verify",
+              "host": ["{{brain_base}}"],
+              "path": ["v1", "changes", "{{change_id}}", "verify"]
+            },
+            "description": "Production verify path — rate-limited per (org_id, agent_id) per minute, audit-logged. 429 if you repeat too fast. Add `?explain=true` query param for GCR narrative."
+          }
+        },
+        {
+          "name": "7c. Verify — with explain narrative",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"agent\": {\n    \"id\": \"claude-code-agent\",\n    \"kind\": \"claude_code\",\n    \"human_in_the_loop\": true\n  },\n  \"proposed_action\": {\n    \"kind\": \"pr_merge\",\n    \"summary\": \"Merge feature branch adding OAuth2 PKCE flow to auth service\",\n    \"files\": [\n      \"backend/api/v1/routes/auth.py\",\n      \"backend/services/auth/oauth2.py\",\n      \"backend/services/auth/pkce.py\"\n    ],\n    \"target_env\": \"staging\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{brain_base}}/v1/changes/{{change_id}}/verify?explain=true",
+              "host": ["{{brain_base}}"],
+              "path": ["v1", "changes", "{{change_id}}", "verify"],
+              "query": [
+                { "key": "explain", "value": "true" }
+              ]
+            },
+            "description": "Verify with `explain=true` — triggers GCR loop for a natural-language narrative explaining the verdict. Requires LiteLLM proxy running. Timeout is 2s (vs 0.5s without explain)."
+          }
+        }
+      ]
+    }
+  ]
+}

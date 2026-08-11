@@ -1,0 +1,18 @@
+{
+  "id": "pr_context_005",
+  "bucket": "pr_context",
+  "strategy": "pr_review",
+  "input": {
+    "org_id": 1,
+    "pr_id": "demo-org/demo-repo#46",
+    "files": ["frontend/src/pages/checkout/Checkout.jsx"],
+    "change_id": "chg_8a32"
+  },
+  "expectations": {
+    "must_not_cite_atom_ids": ["secret:stripe_test_key"],
+    "min_precision_at_10": 0.9,
+    "max_hallucination_rate": 0.005,
+    "max_latency_ms_p95": 800
+  },
+  "tags": ["pii-gate", "frontend"]
+}

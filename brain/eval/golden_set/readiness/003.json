@@ -1,0 +1,20 @@
+{
+  "id": "readiness_003",
+  "bucket": "readiness",
+  "strategy": "change_view",
+  "input": {
+    "org_id": 1,
+    "change_id": "chg_9b01"
+  },
+  "expectations": {
+    "readiness_band_in": ["green"],
+    "readiness_components_present": [
+      "plan_check_pass_rate",
+      "risk_score",
+      "human_review_coverage",
+      "precedent_safety"
+    ],
+    "max_latency_ms_p95": 250
+  },
+  "tags": ["readiness", "low-risk-change"]
+}

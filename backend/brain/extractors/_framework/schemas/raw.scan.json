@@ -1,0 +1,27 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://cognitivtrust.com/brain/schemas/envelope/raw.scan.json",
+  "title": "raw.scan envelope",
+  "description": "Security / supply-chain scanner output: Snyk, Semgrep, GitGuardian, Trivy, Syft, FOSSA.",
+  "allOf": [
+    { "$ref": "./_base.json" },
+    {
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "vulnerability_finding",
+            "secret_leak_finding",
+            "license_finding",
+            "sbom_generated",
+            "data_classification_changed",
+            "policy_exception_changed"
+          ]
+        },
+        "payload": {
+          "type": "object"
+        }
+      }
+    }
+  ]
+}

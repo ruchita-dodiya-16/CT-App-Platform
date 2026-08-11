@@ -1,0 +1,91 @@
+"""
+V1 API Schemas — Pydantic models for request/response validation.
+
+Organized by domain: auth, organization, governance, common.
+"""
+
+from api.v1.schemas.auth import (
+    LoginRequest,
+    LoginResponse,
+    MyOrganizationsResponse,
+    OrgListItem,
+    RefreshTokenRequest,
+    SignupRequest,
+    SwitchOrgRequest,
+    TokenResponse,
+    UserResponse,
+)
+from api.v1.schemas.common import (
+    ErrorResponse,
+    IDMixin,
+    MessageResponse,
+    PaginatedResponse,
+    TimestampMixin,
+)
+from api.v1.schemas.governance import (
+    AnalyzePayload,
+    AnalyzeResponse,
+    GovernanceConfigResponse,
+    GovernanceConfigUpdate,
+    HookVerdict,
+    PolicyCreate,
+    PolicyMode,
+    PolicyResponse,
+    PolicyUpdate,
+)
+from api.v1.schemas.organization import (
+    AssignRoleRequest,
+    CreateOrgRequest,
+    CreateRoleRequest,
+    InviteMemberRequest,
+    MemberResponse,
+    OrgResponse,
+    OrgSettingsRequest,
+    OrgSettingsResponse,
+    RoleResponse,
+    SSOConfigRequest,
+    SSOConfigResponse,
+    UpdateMemberRequest,
+    UpdateOrgRequest,
+    UpdateRoleRequest,
+)
+
+__all__ = [
+    "SignupRequest",
+    "LoginRequest",
+    "LoginResponse",
+    "TokenResponse",
+    "UserResponse",
+    "SwitchOrgRequest",
+    "RefreshTokenRequest",
+    "OrgListItem",
+    "MyOrganizationsResponse",
+    "CreateOrgRequest",
+    "UpdateOrgRequest",
+    "OrgResponse",
+    "InviteMemberRequest",
+    "UpdateMemberRequest",
+    "MemberResponse",
+    "CreateRoleRequest",
+    "UpdateRoleRequest",
+    "AssignRoleRequest",
+    "RoleResponse",
+    "SSOConfigRequest",
+    "SSOConfigResponse",
+    "OrgSettingsRequest",
+    "OrgSettingsResponse",
+    "PaginatedResponse",
+    "MessageResponse",
+    "ErrorResponse",
+    "TimestampMixin",
+    "IDMixin",
+    "PolicyMode",
+    "HookVerdict",
+    "AnalyzePayload",
+    "AnalyzeResponse",
+    "PolicyCreate",
+    "PolicyUpdate",
+    "PolicyResponse",
+    "GovernanceConfigUpdate",
+    "GovernanceConfigResponse",
+]

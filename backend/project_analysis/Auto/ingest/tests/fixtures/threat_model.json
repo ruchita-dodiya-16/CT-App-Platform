@@ -1,0 +1,36 @@
+{
+  "findings": [
+    {
+      "id": "tm-001",
+      "title": "Hardcoded database credentials in config module",
+      "severity": "HIGH",
+      "threat_description": "Database credentials are hardcoded in the configuration file instead of using environment variables or a secrets manager.",
+      "description": "Database credentials are hardcoded in the configuration file.",
+      "fix": "Move credentials to environment variables.",
+      "archetype": "hardcoded_secret",
+      "category": "secrets_management",
+      "locations": [
+        {
+          "file": "backend/config.py",
+          "repo": "myorg/backend-api",
+          "lines": { "start": 10, "end": 12 }
+        }
+      ]
+    },
+    {
+      "id": "tm-002",
+      "title": "Missing authentication check on admin endpoint",
+      "severity": "CRITICAL",
+      "threat_description": "The /admin/users endpoint does not verify authentication before serving sensitive data.",
+      "fix": "Add authentication middleware.",
+      "archetype": "missing_auth_check",
+      "category": "authentication",
+      "locations": [
+        {
+          "file": "backend/api/admin.py",
+          "lines": { "start": 55, "end": 60 }
+        }
+      ]
+    }
+  ]
+}

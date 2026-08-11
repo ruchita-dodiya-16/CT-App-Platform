@@ -1,0 +1,256 @@
+site_name: Platform V2 Docs
+site_description: Documentation for the CognitivTrust AI Governance Platform
+site_url: https://your-org.github.io/platform   # update with your GitHub Pages URL
+repo_url: https://github.com/CognitivTrust/platform   # update with your repo URL
+repo_name: CognitivTrust/platform
+edit_uri: edit/main/docs/
+
+docs_dir: docs
+site_dir: site
+
+theme:
+  name: material
+  logo: assets/logo.png          # optional: add your logo to docs/assets/logo.png
+  favicon: assets/favicon.png    # optional
+  palette:
+    # Dark mode — default (matches the platform's dark theme)
+    - scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+    # Light mode — overridden by extra.css to stay dark-looking
+    - scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+  font:
+    text: Outfit
+    code: JetBrains Mono
+  features:
+    - navigation.instant        # SPA-style navigation (no full page reload)
+    - navigation.instant.progress
+    - navigation.tracking       # updates URL as you scroll
+    - navigation.tabs           # top-level sections as tabs
+    - navigation.tabs.sticky    # tabs stay visible on scroll
+    - navigation.sections       # expand sections in sidebar
+    - navigation.expand         # auto-expand active section
+    - navigation.path           # breadcrumbs
+    - navigation.top            # back-to-top button
+    - toc.follow                # sidebar TOC follows scroll
+    - search.suggest
+    - search.highlight
+    - search.share
+    - content.code.copy         # copy button on all code blocks
+    - content.code.annotate     # code annotations
+    - content.tabs.link         # link content tabs across the page
+    - content.tooltips
+
+plugins:
+  - search:
+      lang: en
+      separator: '[\s\-,:!=\[\]()"/]+|(?!\b)(?=[A-Z][a-z])|\.(?!\d)|&[lg]t;'
+  - tags:                       # enables YAML frontmatter tags
+      tags_file: tags.md        # creates a tags index page at docs/tags.md
+  - git-revision-date-localized:  # shows "last updated" on each page
+      enable_creation_date: true
+      type: timeago
+      fallback_to_build_date: true
+
+markdown_extensions:
+  - admonition                  # !!! note / !!! warning blocks
+  - pymdownx.details            # collapsible admonitions
+  - pymdownx.superfences:       # fenced code blocks + diagrams
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.highlight:         # syntax highlighting
+      anchor_linenums: true
+      line_spans: __span
+      pygments_lang_class: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets           # include external files in docs
+  - pymdownx.tabbed:            # content tabs
+      alternate_style: true
+  - pymdownx.tasklist:          # - [ ] checkboxes
+      custom_checkbox: true
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+      title: On this page
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/your-org/platform
+  generator: false              # hides "Made with MkDocs" footer line
+
+extra_css:
+  - stylesheets/extra.css       # optional custom CSS (see docs/stylesheets/extra.css)
+
+nav:
+  - Home: README.md
+
+  - Getting Started:
+      - Quick Start: development/quick-start.md
+      - Evaluation Guide (CTO/CISO): onboarding-guide.md
+      - Environment Variables: development/environment-variables.md
+
+  - IDE Setup:
+      - Overview: features/ide-integration/overview.md
+      - User Guide (all editors): features/ide-integration/user-guide.md
+      - Claude Code CLI: features/integrations/claude-install.md
+      - Developer Guide: features/ide-integration/developer-guide.md
+      - MCP Setup (local): features/ide-integration/mcp-setup.md
+      - Hook Protocol Testing: features/ide-integration/hook-protocol-testing.md
+      - Publishing CLI to npm: features/integrations/claude-npm-publish.md
+      - Troubleshooting: features/ide-integration/troubleshooting.md
+
+  - Features:
+      - Authentication:
+          - Overview: features/authentication/overview.md
+          - User Guide: features/authentication/user-guide.md
+          - Developer Guide: features/authentication/developer-guide.md
+          - Troubleshooting: features/authentication/troubleshooting.md
+      - Governance:
+          - Overview: features/governance/overview.md
+          - User Guide: features/governance/user-guide.md
+          - Constitution Demo: features/governance/constitution-demo.md
+          - Sample Constitution: features/governance/constitution-sample.md
+          - Developer Release-Readiness Demo: features/governance/developer-release-readiness-demo.md
+          - Production Readiness Score (PRS): features/governance/production-readiness-score.md
+          - PRS v2 Rollout & Migration: features/governance/prs-v2-rollout.md
+          - Developer Guide: features/governance/developer-guide.md
+          - API Reference: features/governance/api.md
+          - Troubleshooting: features/governance/troubleshooting.md
+      - Organization:
+          - Overview: features/organization/overview.md
+          - User Guide: features/organization/user-guide.md
+          - Developer Guide: features/organization/developer-guide.md
+          - API Reference: features/organization/api.md
+      - Integrations:
+          - Overview: features/integrations/overview.md
+          - User Guide: features/integrations/user-guide.md
+          - Troubleshooting: features/integrations/troubleshooting.md
+          - Atlassian (Jira + Confluence):
+              - Overview & Features: features/integrations/atlassian-forge/overview.md
+              - Setup Guide: features/integrations/atlassian-forge/setup.md
+              - Operational Runbook: features/integrations/atlassian-forge/atlassian-setup-runbook.md
+              - User Guide: features/integrations/atlassian-forge/user-guide.md
+              - On-Premises PAT: features/integrations/atlassian/on-prem-pat.md
+              - Architecture: features/integrations/atlassian-forge/architecture.md
+              - Troubleshooting: features/integrations/atlassian-forge/troubleshooting.md
+          - GitHub:
+              - Overview & Features: features/integrations/github/overview.md
+              - Setup Guide: features/integrations/github/setup.md
+              - User Guide: features/integrations/github/user-guide.md
+              - On-Premises PAT: features/integrations/github/on-prem-pat.md
+              - Troubleshooting: features/integrations/github/troubleshooting.md
+          - Azure DevOps:
+              - Overview & Features: features/integrations/azure-devops/overview.md
+              - Setup Guide: features/integrations/azure-devops/setup.md
+              - User Guide: features/integrations/azure-devops/user-guide.md
+              - Troubleshooting: features/integrations/azure-devops/troubleshooting.md
+          - Slack:
+              - Overview & Features: features/integrations/slack/overview.md
+              - Setup Guide: features/integrations/slack/setup.md
+              - User Guide: features/integrations/slack/user-guide.md
+              - On-Premises Manifest: features/integrations/slack/on-prem-manifest.md
+              - Troubleshooting: features/integrations/slack/troubleshooting.md
+          - Linear:
+              - Overview & Features: features/integrations/linear/overview.md
+              - Setup Guide: features/integrations/linear/setup.md
+              - User Guide: features/integrations/linear/user-guide.md
+              - Limitations: features/integrations/linear/limitations.md
+              - Troubleshooting: features/integrations/linear/troubleshooting.md
+          - Notion:
+              - Overview & Features: features/integrations/notion/overview.md
+              - Setup Guide: features/integrations/notion/setup.md
+              - User Guide: features/integrations/notion/user-guide.md
+              - Limitations: features/integrations/notion/limitations.md
+              - Troubleshooting: features/integrations/notion/troubleshooting.md
+          - Cursor:
+              - Overview & Features: features/integrations/cursor/overview.md
+              - Setup Guide: features/integrations/cursor/setup.md
+              - User Guide: features/integrations/cursor/user-guide.md
+              - Troubleshooting: features/integrations/cursor/troubleshooting.md
+          - Claude Code:
+              - Overview & Features: features/integrations/claude-code/overview.md
+              - Setup Guide: features/integrations/claude-code/setup.md
+              - User Guide: features/integrations/claude-code/user-guide.md
+              - Troubleshooting: features/integrations/claude-code/troubleshooting.md
+              - Detailed Install Guide: features/integrations/claude-install.md
+          - Anthropic API: features/integrations/claude.md
+      - Project Analysis:
+          - Overview: features/project-analysis/overview.md
+          - Zero-Clone VCS Gateway: features/project-analysis/zero-clone-vcs-gateway.md
+      - MCP Security Layer:
+          - Overview: features/mcp-security/overview.md
+          - Diff vs Graph Review: features/mcp-security/diff-vs-graph-review.md
+          - Developer Guide: features/mcp-security/developer-guide.md
+      - SCA (Dependency verification):
+          - Overview: features/sca/overview.md
+      - Plugin System:
+          - Developer Guide: features/plugin-system/developer-guide.md
+          - API Reference: features/plugin-system/api.md
+          - Troubleshooting: features/plugin-system/troubleshooting.md
+      - Background Tasks: features/background-tasks/developer-guide.md
+      - Rate Limiting:
+          - Developer Guide: features/rate-limiting/developer-guide.md
+          - API Reference: features/rate-limiting/api.md
+      - Security: features/security/developer-guide.md
+
+  - Context Brain:
+      - Overview & Architecture: brain/overview.md
+      - Deployment Guide: brain/deployment.md
+      - Developer Guide: brain/developer-guide.md
+      - User Guide: brain/user-guide.md
+      - Operations & Troubleshooting: brain/operations.md
+
+  - Platform Reference:
+      - Architecture: platform/architecture.md
+      - Backend to Brain Ingestion: platform/backend-brain-ingestion.md
+      - API Reference: platform/api-reference.md
+      - Database: platform/database.md
+      - Security & Compliance: platform/security.md
+
+  - Operations:
+      - Deployment & Rollback: operations/deployment.md
+      - Demo Account Provisioning: operations/demo-account-provisioning.md
+      - CI/CD: operations/cicd.md
+      - Scaling: operations/scaling.md
+      - SSL Setup: operations/ssl-setup.md
+      - Observability Runbook: operations/observability-runbook.md
+      - Troubleshooting: operations/troubleshooting.md
+
+  - Bug Fixes & Diagnostics:
+      - Index: bugs/README.md
+      - Migration errors (init_stack): bugs/init-stack-migration-errors.md
+      - MV change_authors guard: bugs/readiness-mv-change-authors.md
+      - PRS idempotency index: bugs/prs-idempotency-immutable-index.md
+      - Ingest JWT secret mismatch: bugs/brain-ingest-jwt-secret-mismatch.md
+      - Stale readiness presentation: bugs/readiness-presentation-stale-scores.md
+      - PR readiness persistence: bugs/pr-readiness-persistence-stale-snapshots.md
+      - Frontend PRS runtime config: bugs/frontend-prs-runtime-config.md
+
+  - Development:
+      - Observability: development/observability.md
+      - Testing: development/testing.md
+      - MkDocs Site: development/mkdocs-site.md
+
+  - Internal:
+      - Executive Dashboard: internal/executive-dashboard.md
+      - Phase 1 — Rules Engine: internal/develop-v2/phase-1.md
+      - Phase 2 — IDE Hooks: internal/develop-v2/phase-2.md
+      - Phase 3 — Drift Detection: internal/develop-v2/phase-3.md
+
+  - Tags: tags.md

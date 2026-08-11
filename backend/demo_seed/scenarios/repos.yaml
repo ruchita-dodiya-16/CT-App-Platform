@@ -1,0 +1,86 @@
+---
+# ClosingDesk microservice repositories
+# All under the `closingdesk` GitHub org.
+
+repos:
+  - id: loan_orchestration_svc
+    name: "loan-orchestration-svc"
+    full_name: "closingdesk/loan-orchestration-svc"
+    language: Python
+    framework: FastAPI
+    primary_initiative: LOAN-1842
+    secondary_initiatives:
+      - LOAN-2251
+    description: >
+      Core state-machine service.  Drives loans through 12 stages from
+      application-received to county-recorded.  ~18 k lines of Python.
+    typical_files:
+      - "src/orchestrator/loan_fsm.py"
+      - "src/orchestrator/doc_verification.py"
+      - "src/closing_cost/calculator.py"
+      - "tests/test_loan_fsm.py"
+      - "tests/test_doc_verification.py"
+
+  - id: document_vault_svc
+    name: "document-vault-svc"
+    full_name: "closingdesk/document-vault-svc"
+    language: Python
+    framework: FastAPI
+    primary_initiative: LOAN-1842
+    secondary_initiatives:
+      - COMP-447
+    description: >
+      S3-backed document store with version history, hash verification,
+      and signed-URL generation.  Handles PDF, TIFF, and MISMO XML.
+    typical_files:
+      - "src/vault/document_store.py"
+      - "src/vault/hash_verification.py"
+      - "src/vault/signed_url.py"
+      - "tests/test_hash_verification.py"
+
+  - id: compliance_engine
+    name: "compliance-engine"
+    full_name: "closingdesk/compliance-engine"
+    language: Python
+    framework: FastAPI
+    primary_initiative: COMP-447
+    secondary_initiatives:
+      - LOAN-1842
+    description: >
+      RESPA / TRID / HMDA rule engine.  Evaluates closing disclosures and
+      flags violations.  Feeds the audit trail and SOC 2 reports.
+    typical_files:
+      - "src/rules/respa_engine.py"
+      - "src/rules/trid_validator.py"
+      - "src/audit/hmda_masking.py"
+      - "tests/test_respa_rules.py"
+
+  - id: borrower_portal_api
+    name: "borrower-portal-api"
+    full_name: "closingdesk/borrower-portal-api"
+    language: TypeScript
+    framework: "Express + tRPC"
+    primary_initiative: LOAN-2103
+    description: >
+      BFF (Backend-For-Frontend) for the React borrower portal.
+      Serves loan status, e-signature requests, and document downloads.
+    typical_files:
+      - "src/routes/esignature.ts"
+      - "src/routes/loan_status.ts"
+      - "src/middleware/auth.ts"
+      - "tests/esignature.test.ts"
+
+  - id: notification_svc
+    name: "notification-svc"
+    full_name: "closingdesk/notification-svc"
+    language: Python
+    framework: "Celery + FastAPI"
+    primary_initiative: LOAN-1842
+    description: >
+      Sends email + SMS milestone notifications (closing scheduled, docs
+      ready, wire confirmed).  Integrates Twilio and SendGrid.
+    typical_files:
+      - "src/notifications/email_sender.py"
+      - "src/notifications/sms_sender.py"
+      - "src/templates/closing_notification.html"
+      - "tests/test_email_sender.py"

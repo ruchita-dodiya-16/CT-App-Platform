@@ -1,0 +1,75 @@
+{
+  "plugin_id": "github",
+  "display_name": "GitHub",
+  "description": "Version control, pull requests, and webhooks via GitHub App",
+  "category": "version_control",
+  "icon_url": "/static/plugin-icons/github.svg",
+  "color": "#181717",
+  "icon_needs_light_bg": true,
+  "order": 10,
+  "status": "available",
+  "admin_required": true,
+  "admin_note": "Requires GitHub organization admin to install the GitHub App.",
+  "capabilities": ["app_install", "webhooks", "fetch_repos", "fetch_branches", "clone_repo", "fetch_file_content", "fetch_repo_tree", "fetch_files_batch", "list_pull_requests", "verify_token"],
+  "credential_type": "app_key",
+  "supports_refresh": true,
+  "connect_flow": {
+    "type": "app_install",
+    "button_label": "Install GitHub App",
+    "button_icon": "external_link",
+    "admin_warning": {
+      "title": "GitHub Organization Admin Required",
+      "message": "Installing the GitHub App requires admin access to the GitHub organization. The app will request access to repositories, pull requests, and webhooks."
+    }
+  },
+  "connect_flows": {
+    "cloud": {
+      "type": "app_install",
+      "button_label": "Install GitHub App"
+    },
+    "on_prem": {
+      "type": "form",
+      "submit_label": "Connect with PAT",
+      "test_connection": true,
+      "fields": [
+        {
+          "key": "pat",
+          "label": "GitHub Personal Access Token",
+          "type": "password",
+          "secret": true,
+          "required": true,
+          "help": "Fine-grained PAT. Required permissions: repo: contents (read), pull requests (read & write), webhooks (read & write); org: members (read)."
+        },
+        {
+          "key": "default_owner",
+          "label": "Default org / user (optional)",
+          "type": "text"
+        }
+      ],
+      "links": [
+        { "label": "Create a new PAT", "href": "https://github.com/settings/personal-access-tokens/new" }
+      ],
+      "post_submit": { "show_section": "repositories" }
+    }
+  },
+  "setup_sections_by_mode": {
+    "cloud": [
+      { "type": "app_installations" },
+      { "type": "repositories" }
+    ],
+    "on_prem": [
+      { "type": "byo_setup_guide" },
+      { "type": "repositories" }
+    ]
+  },
+  "scopes_display": [
+    { "scope": "Repository access", "description": "Read access to code and metadata" },
+    { "scope": "Pull requests", "description": "Read and write access to pull requests" },
+    { "scope": "Webhooks", "description": "Receive push, PR, and CI events" },
+    { "scope": "Checks", "description": "Read access to commit statuses and check runs" }
+  ],
+  "setup_sections": [
+    { "type": "app_installations" },
+    { "type": "repositories" }
+  ]
+}

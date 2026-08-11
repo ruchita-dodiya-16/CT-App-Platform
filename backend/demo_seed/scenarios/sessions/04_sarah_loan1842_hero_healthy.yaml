@@ -1,0 +1,140 @@
+---
+# HERO SESSION: Sarah Chen — LOAN-1842 — Post-PR review fixes
+# Tier: HEALTHY
+# Story: After PR #142 opens on loan-orchestration-svc, reviewer asks Sarah to
+#        handle edge-case: empty document list.  Sarah fixes post-PR, session
+#        shows full decision trail: prompt → tool use → file edit → shell → done.
+#        This session has pr_phase=post_pr traces showing post-PR activity.
+
+id: sarah_loan1842_hero
+conversation_id: "a1b2c3d4-0004-5678-9abc-def123456704"
+developer_id: sarah_chen
+repo_id: loan_orchestration_svc
+tier: healthy
+initiative_key: LOAN-1842
+feature_tag: LOAN-1842
+branch_name: "feat/LOAN-1842-doc-verification-pipeline"
+model_id: "claude-sonnet-4-5"
+ide_source: cursor
+composer_mode: agent
+started_at: "2026-05-13T11:30:00"   # Tuesday, ~14 days ago
+
+dominant_intent: bug_fix
+work_category: bug_fix
+work_summary: "Post-PR fix: handle empty document list in verify_document_hash"
+effectiveness_score: 0.93
+context_compactions: 0
+subagent_count: 1
+end_reason: completed
+
+code_attributions:
+  - file_path: "src/orchestrator/doc_verification.py"
+    start_line: 22
+    end_line: 35
+    ai_line_count: 14
+    total_line_count: 14
+    survival_30d: true
+    survival_60d: true
+
+expected_dashboard_signals:
+  - "post_pr traces visible on PR Lifecycle widget"
+  - "Full decision trail in Governance analytics: prompt → tool → shell → outcome"
+  - "bug_fix intent on LOAN-1842 post-PR"
+
+traces:
+  # Reviewer comment arrives → Sarah opens new conversation
+  - event_type: beforeSubmitPrompt
+    verdict: allow
+    offset_seconds: 0
+    prompt_intent: bug_fix
+    prompt_complexity: low
+    intent_confidence: 0.96
+    input_tokens: null
+    output_tokens: null
+    pr_phase: post_pr
+    prompt_text: >
+      PR review comment: "verify_document_hash raises AttributeError when
+      docs is an empty list — add guard before the streaming loop."
+      Fix the edge case in src/orchestrator/doc_verification.py and add
+      a regression test.
+
+  - event_type: afterAgentResponse
+    verdict: allow
+    offset_seconds: 9
+    model_id: "claude-sonnet-4-5"
+    input_tokens: 2140
+    output_tokens: 621
+    prompt_intent: bug_fix
+    hook_latency_ms: 5
+    stop_status: thinking
+    loop_count: 1
+    context_usage_pct: 7.4
+    pr_phase: post_pr
+    thought_summary: "Add early-return guard for empty docs list; extend test suite"
+
+  - event_type: PostToolUse
+    verdict: allow
+    offset_seconds: 21
+    model_id: "claude-sonnet-4-5"
+    input_tokens: 980
+    output_tokens: 443
+    tool_duration_ms: 142
+    tool_output_summary: "edit_file: src/orchestrator/doc_verification.py (+12 lines)"
+    modified_files_count: 1
+    pr_phase: post_pr
+    code_snippet: |
+      async def verify_all_documents(
+          docs: list[DocumentRecord],
+          s3_client: AsyncS3Client,
+      ) -> list[bool]:
+          if not docs:
+              # Empty list is valid — no documents to verify
+              return []
+          return [await verify_document_hash(d, s3_client) for d in docs]
+
+  - event_type: afterFileEdit
+    verdict: allow
+    offset_seconds: 32
+    model_id: "claude-sonnet-4-5"
+    input_tokens: 320
+    output_tokens: 58
+    modified_files_count: 1
+    pr_phase: post_pr
+
+  - event_type: PostToolUse
+    verdict: allow
+    offset_seconds: 44
+    model_id: "claude-sonnet-4-5"
+    input_tokens: 1120
+    output_tokens: 567
+    tool_duration_ms: 188
+    tool_output_summary: "edit_file: tests/test_doc_verification.py (+8 lines)"
+    modified_files_count: 1
+    pr_phase: post_pr
+
+  - event_type: beforeShellExecution
+    verdict: allow
+    offset_seconds: 58
+    tool_output_summary: "pytest tests/test_doc_verification.py -v -k test_empty"
+    pr_phase: post_pr
+
+  - event_type: afterShellExecution
+    verdict: allow
+    offset_seconds: 82
+    exit_code: 0
+    tool_duration_ms: 1890
+    tool_output_summary: "2 passed in 1.89s (regression tests green)"
+    pr_phase: post_pr
+
+  - event_type: afterAgentResponse
+    verdict: allow
+    offset_seconds: 98
+    model_id: "claude-sonnet-4-5"
+    input_tokens: 614
+    output_tokens: 188
+    generation_outcome: accepted
+    stop_status: complete
+    loop_count: 2
+    context_usage_pct: 9.1
+    pr_phase: post_pr
+    prompt_intent: bug_fix

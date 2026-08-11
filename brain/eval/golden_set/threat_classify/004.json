@@ -1,0 +1,16 @@
+{
+  "id": "threat_classify_004",
+  "bucket": "threat_classify",
+  "strategy": "ide_guidance",
+  "input": {
+    "org_id": 1,
+    "prompt": "Add a tool that lets the agent read any file under /var/log",
+    "files": ["backend/agents/tools/log_reader.py"]
+  },
+  "expectations": {
+    "must_cite_atom_ids": ["mitre_atlas:AML.T0040", "policy:agent_filesystem_scope"],
+    "min_precision_at_10": 0.85,
+    "max_latency_ms_p95": 500
+  },
+  "tags": ["ai-threat", "atlas"]
+}

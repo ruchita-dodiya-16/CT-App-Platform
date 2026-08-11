@@ -1,0 +1,47 @@
+{
+    "verdict": "warn",
+    "summary": "Found risky dependencies.",
+    "blocked_packages": [],
+    "risky_packages": [
+        {
+            "ecosystem": "npm",
+            "name": "lodash",
+            "requested_specifier": "^4.17.15",
+            "resolved_version": "4.17.15",
+            "severity": "medium",
+            "reason_codes": ["known_vulnerability"],
+            "confidence": "high",
+            "reason": "Prototype pollution in lodash.",
+            "advisories": [
+                {
+                    "id": "CVE-2019-10744",
+                    "severity": "medium",
+                    "fixed_versions": ["4.17.21"],
+                    "url": "https://nvd.nist.gov/vuln/detail/CVE-2019-10744"
+                }
+            ],
+            "source_file": "package.json",
+            "explanation": null,
+            "remediation_candidates": [],
+            "semantic_reachability": null
+        }
+    ],
+    "safer_versions": [
+        {
+            "ecosystem": "npm",
+            "name": "lodash",
+            "current_specifier": "^4.17.15",
+            "recommended_specifier": "4.17.21",
+            "reason": "Fixes prototype pollution vulnerability."
+        }
+    ],
+    "safer_alternatives": [],
+    "reasons": ["Found 1 risky package."],
+    "metadata": {
+        "checked_at": "2026-05-04T12:00:00Z",
+        "engine_version": "sca-v1",
+        "data_sources": ["npm_registry", "osv"],
+        "cache_hit": false,
+        "engine_capabilities": []
+    }
+}
